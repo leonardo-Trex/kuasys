@@ -1,5 +1,7 @@
 # Melhorias futuras
 
+[ ] - Migração para remover o lombok
+
 ## Domínio
 
 - [ ] Adicionar @Version em BaseEntity
