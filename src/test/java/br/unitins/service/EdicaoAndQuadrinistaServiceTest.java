@@ -11,6 +11,7 @@ import br.unitins.model.Edicao;
 import br.unitins.model.Editora;
 import br.unitins.model.Quadrinho;
 import br.unitins.model.Quadrinista;
+import br.unitins.model.enums.GeneroQuadrinho;
 import br.unitins.model.enums.TipoCapa;
 import br.unitins.repository.ColecaoRepository;
 import br.unitins.repository.EdicaoRepository;
@@ -76,20 +77,20 @@ class EdicaoAndQuadrinistaServiceTest {
         when(editoraRepository.findById(1L)).thenReturn(null);
         assertThrows(NotFoundException.class, () -> edicaoService.create(novaEdicaoDTO(1L, null, 1L, 1L, 10)));
 
-        when(editoraRepository.findById(1L)).thenReturn(new Editora());
+        when(editoraRepository.findById(1L)).thenReturn(novaEditora(1L));
         when(quadrinhoRepository.findById(1L)).thenReturn(null);
         assertThrows(NotFoundException.class, () -> edicaoService.create(novaEdicaoDTO(1L, null, 1L, 1L, 10)));
 
-        when(quadrinhoRepository.findById(1L)).thenReturn(new Quadrinho());
+        when(quadrinhoRepository.findById(1L)).thenReturn(novoQuadrinho(1L));
         when(colecaoRepository.findById(5L)).thenReturn(null);
         assertThrows(NotFoundException.class, () -> edicaoService.create(novaEdicaoDTO(1L, 5L, 1L, 1L, 10)));
     }
 
     @Test
     void edicaoUpdate_deveAtualizarEstoqueEPermitirColecaoNula() {
-        Edicao edicao = new Edicao();
-        Editora editora = new Editora();
-        Quadrinho quadrinho = new Quadrinho();
+        Editora editora = novaEditora(1L);
+        Quadrinho quadrinho = novoQuadrinho(1L);
+        Edicao edicao = novaEdicao(editora, quadrinho, null);
         EdicaoCreateDTO dto = novaEdicaoDTO(2L, null, 1L, 1L, 42);
 
         when(edicaoRepository.findById(10L)).thenReturn(edicao);
@@ -105,28 +106,23 @@ class EdicaoAndQuadrinistaServiceTest {
 
     @Test
     void edicaoCreateEUpdate_devemValidarConsistenciaEntreEditoraDaEdicaoEDaColecao() {
-        Editora editoraA = new Editora();
-        setId(editoraA, 1L);
-        Editora editoraB = new Editora();
-        setId(editoraB, 2L);
+        Editora editoraA = novaEditora(1L);
+        Editora editoraB = novaEditora(2L);
 
-        Colecao colecaoDaEditoraB = new Colecao();
+        Colecao colecaoDaEditoraB = new Colecao("Coleção B", "Desc", LocalDate.of(2020, 1, 1), null, editoraB);
         setId(colecaoDaEditoraB, 5L);
-        colecaoDaEditoraB.setEditora(editoraB);
 
-        Colecao colecaoDaEditoraA = new Colecao();
+        Colecao colecaoDaEditoraA = new Colecao("Coleção A", "Desc", LocalDate.of(2020, 1, 1), null, editoraA);
         setId(colecaoDaEditoraA, 6L);
-        colecaoDaEditoraA.setEditora(editoraA);
 
-        Quadrinho quadrinho = new Quadrinho();
-        Edicao edicao = new Edicao();
+        Quadrinho quadrinho = novoQuadrinho(1L);
+        Edicao edicao = novaEdicao(editoraA, quadrinho, null);
 
         when(editoraRepository.findById(1L)).thenReturn(editoraA);
         when(quadrinhoRepository.findById(1L)).thenReturn(quadrinho);
         when(colecaoRepository.findById(5L)).thenReturn(colecaoDaEditoraB);
         when(colecaoRepository.findById(6L)).thenReturn(colecaoDaEditoraA);
         when(edicaoRepository.findById(10L)).thenReturn(edicao);
-        when(edicaoMapper.toEntity(org.mockito.ArgumentMatchers.any())).thenReturn(new Edicao());
 
         // Editora diferente da coleção -> ValidationException em create e update
         assertThrows(ValidationException.class, () -> edicaoService.create(novaEdicaoDTO(1L, 5L, 1L, 1L, 10)));
@@ -140,7 +136,7 @@ class EdicaoAndQuadrinistaServiceTest {
 
     @Test
     void quadrinistaUpdate_deveAtualizarCamposOuLancarNotFound() {
-        Quadrinista quadrinista = new Quadrinista();
+        Quadrinista quadrinista = new Quadrinista("Antigo", "Brasileiro", LocalDate.of(1980, 1, 1));
         QuadrinistaCreateDTO dto = new QuadrinistaCreateDTO("Alan Moore", "Britânico", LocalDate.of(1953, 11, 18));
 
         when(quadrinistaRepository.findById(1L)).thenReturn(quadrinista);
@@ -156,6 +152,26 @@ class EdicaoAndQuadrinistaServiceTest {
         when(quadrinistaRepository.deleteById(1L)).thenReturn(true);
         quadrinistaService.delete(1L);
         verify(quadrinistaRepository).deleteById(1L);
+    }
+
+    private static Editora novaEditora(Long id) {
+        Editora e = new Editora("Editora " + id, "11.222.333/0001-81");
+        setId(e, id);
+        return e;
+    }
+
+    private static Quadrinho novoQuadrinho(Long id) {
+        Quadrinho q = new Quadrinho("Watchmen", "Sinopse", GeneroQuadrinho.ACAO);
+        setId(q, id);
+        return q;
+    }
+
+    private static Edicao novaEdicao(Editora editora, Quadrinho quadrinho, Colecao colecao) {
+        return new Edicao(
+                "Watchmen #1", "Edição especial", new BigDecimal("89.90"), 10, 1,
+                LocalDate.of(2020, 1, 1), "978-0-306-40615-7", 500,
+                TipoCapa.BROCHURA, "17x26", editora, quadrinho, colecao
+        );
     }
 
     private static EdicaoCreateDTO novaEdicaoDTO(Long tipoCapaId, Long colecaoId, Long editoraId, Long quadrinhoId, Integer estoque) {

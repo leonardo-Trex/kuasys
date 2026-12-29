@@ -2,15 +2,21 @@ package br.unitins.service.interfaces;
 
 import br.unitins.dto.colecao.ColecaoCreateDTO;
 import br.unitins.dto.colecao.ColecaoResponseDTO;
-
-import java.util.List;
+import br.unitins.dto.common.PageResponseDTO;
 
 public interface ColecaoService {
-    List<ColecaoResponseDTO> findAll();
+
+    PageResponseDTO<ColecaoResponseDTO> findAll(
+            String nome,
+            Long editoraId,
+            Boolean completa,
+            int page,
+            int size,
+            String sort,
+            String direction
+    );
 
     ColecaoResponseDTO findById(Long id);
-
-    List<ColecaoResponseDTO> findByNome(String nome);
 
     ColecaoResponseDTO create(ColecaoCreateDTO dto);
 

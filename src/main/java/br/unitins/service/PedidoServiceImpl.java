@@ -1,5 +1,7 @@
 package br.unitins.service;
 
+import br.unitins.dto.common.PageRequest;
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.itempedido.ItemPedidoCreateDTO;
 import br.unitins.dto.pedido.PedidoCreateDTO;
 import br.unitins.dto.pedido.PedidoResponseDTO;
@@ -8,13 +10,13 @@ import br.unitins.mapper.PedidoMapper;
 import br.unitins.model.Edicao;
 import br.unitins.model.Endereco;
 import br.unitins.model.EnderecoEntrega;
-import br.unitins.model.ItemPedido;
 import br.unitins.model.Pedido;
 import br.unitins.model.Usuario;
 import br.unitins.model.enums.StatusPedido;
 import br.unitins.repository.EdicaoRepository;
 import br.unitins.repository.EnderecoRepository;
 import br.unitins.repository.PedidoRepository;
+import br.unitins.repository.common.PageResult;
 import br.unitins.security.CurrentUserService;
 import br.unitins.service.interfaces.PedidoService;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -24,9 +26,17 @@ import jakarta.ws.rs.NotFoundException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @ApplicationScoped
 public class PedidoServiceImpl implements PedidoService {
+
+    private static final Map<String, String> SORT_FIELDS = Map.of(
+            "id", "p.id",
+            "dataPedido", "p.dataPedido",
+            "valorTotal", "p.valorTotal",
+            "statusPedido", "p.statusPedido"
+    );
 
     @Inject
     CurrentUserService currentUserService;
@@ -52,7 +62,7 @@ public class PedidoServiceImpl implements PedidoService {
 
         Usuario usuario = currentUserService.getUsuarioAutenticado();
 
-        Endereco endereco = dto.enderecoId() != null ? enderecoRepository.findById(dto.enderecoId()) : null;
+        Endereco endereco = dto.enderecoId() != null ? enderecoRepository.findByIdComUsuario(dto.enderecoId()) : null;
         if (endereco == null) {
             throw new NotFoundException("Endereço de entrega não encontrado.");
         }
@@ -61,10 +71,8 @@ public class PedidoServiceImpl implements PedidoService {
         Pedido pedido = new Pedido(usuario, EnderecoEntrega.from(endereco));
 
         for (ItemPedidoCreateDTO item : dto.itens()) {
-            pedido.addItem(createItemPedido(item));
+            adicionarItemAoPedido(pedido, item);
         }
-
-        pedido.calcularTotal();
 
         pedidoRepository.persist(pedido);
 
@@ -72,14 +80,27 @@ public class PedidoServiceImpl implements PedidoService {
     }
 
     @Override
-    public List<PedidoResponseDTO> findAll() {
-        List<Pedido> pedidos = pedidoRepository.findAll().list();
-        return mapper.toResponseDTOList(pedidos);
+    public PageResponseDTO<PedidoResponseDTO> findAll(
+            StatusPedido status,
+            Long usuarioId,
+            int page,
+            int size,
+            String sort,
+            String direction
+    ) {
+        PageRequest pageRequest = PageRequest.of(page, size, sort, direction, SORT_FIELDS, "dataPedido", "desc");
+        PageResult<Pedido> resultado = pedidoRepository.buscarPaginado(status, usuarioId, pageRequest);
+        return PageResponseDTO.of(
+                mapper.toResponseDTOList(resultado.items()),
+                pageRequest.page(),
+                pageRequest.size(),
+                resultado.totalElements()
+        );
     }
 
     @Override
     public PedidoResponseDTO findById(Long id) {
-        Pedido pedido = pedidoRepository.findById(id);
+        Pedido pedido = pedidoRepository.findByIdComItens(id);
         if (pedido == null) {
             throw new NotFoundException("Pedido não encontrado.");
         }
@@ -88,16 +109,28 @@ public class PedidoServiceImpl implements PedidoService {
     }
 
     @Override
-    public List<PedidoResponseDTO> findByUsuario() {
+    public PageResponseDTO<PedidoResponseDTO> findByUsuario(
+            StatusPedido status,
+            int page,
+            int size,
+            String sort,
+            String direction
+    ) {
         Usuario usuario = currentUserService.getUsuarioAutenticado();
-        List<Pedido> pedidos = pedidoRepository.findByUsuarioId(usuario.getId());
-        return mapper.toResponseDTOList(pedidos);
+        PageRequest pageRequest = PageRequest.of(page, size, sort, direction, SORT_FIELDS, "dataPedido", "desc");
+        PageResult<Pedido> resultado = pedidoRepository.buscarPaginado(status, usuario.getId(), pageRequest);
+        return PageResponseDTO.of(
+                mapper.toResponseDTOList(resultado.items()),
+                pageRequest.page(),
+                pageRequest.size(),
+                resultado.totalElements()
+        );
     }
 
     @Override
     @Transactional
     public PedidoResponseDTO atualizarStatus(Long id, StatusPedido novoStatus) {
-        Pedido pedido = pedidoRepository.findById(id);
+        Pedido pedido = pedidoRepository.findByIdComItens(id);
         if (pedido == null) {
             throw new NotFoundException("Pedido não encontrado.");
         }
@@ -112,7 +145,7 @@ public class PedidoServiceImpl implements PedidoService {
     @Override
     @Transactional
     public PedidoResponseDTO cancelarPedido(Long id) {
-        Pedido pedido = pedidoRepository.findById(id);
+        Pedido pedido = pedidoRepository.findByIdComItens(id);
         if (pedido == null) {
             throw new NotFoundException("Pedido não encontrado.");
         }
@@ -131,7 +164,7 @@ public class PedidoServiceImpl implements PedidoService {
         return expirados.size();
     }
 
-    private ItemPedido createItemPedido(ItemPedidoCreateDTO dto) {
+    private void adicionarItemAoPedido(Pedido pedido, ItemPedidoCreateDTO dto) {
         if (dto == null || dto.quantidade() == null || dto.quantidade() <= 0) {
             throw new ValidationException("A quantidade do item deve ser maior que zero.");
         }
@@ -140,17 +173,9 @@ public class PedidoServiceImpl implements PedidoService {
         if (edicao == null) {
             throw new NotFoundException("Edição não encontrada: " + dto.edicaoId());
         }
-        if (edicao.getPreco() == null || edicao.getPreco().signum() <= 0) {
-            throw new ValidationException("A edição '" + edicao.getNome() + "' não possui preço válido.");
-        }
 
+        pedido.adicionarItem(edicao, dto.quantidade());
         edicao.baixarEstoque(dto.quantidade());
-
-        ItemPedido ip = new ItemPedido();
-        ip.setProduto(edicao);
-        ip.setQuantidade(dto.quantidade());
-        ip.setPrecoUnitario(edicao.getPreco());
-        return ip;
     }
 
 }

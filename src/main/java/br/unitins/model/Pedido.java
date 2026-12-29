@@ -16,8 +16,8 @@ import java.util.List;
 @Table(name = "tb_pedido")
 public class Pedido extends BaseEntity {
 
-    @ManyToOne
-    @JoinColumn(name = "usuario_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "usuario_id", nullable = false)
     private Usuario usuario;
 
     @Column(name = "data_pedido", nullable = false)
@@ -28,7 +28,7 @@ public class Pedido extends BaseEntity {
     private StatusPedido statusPedido = StatusPedido.PENDENTE;
 
     @Column(name = "valor_total", precision = 19, scale = 2, nullable = false)
-    private BigDecimal valorTotal;
+    private BigDecimal valorTotal = BigDecimal.ZERO;
 
     @Embedded
     private EnderecoEntrega enderecoEntrega;
@@ -36,16 +36,21 @@ public class Pedido extends BaseEntity {
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<ItemPedido> itens = new ArrayList<>();
 
-    public Pedido() {
+    protected Pedido() {
     }
 
-    public Pedido(Usuario u) {
-        this.usuario = u;
-    }
-
-    public Pedido(Usuario u, EnderecoEntrega enderecoEntrega) {
-        this.usuario = u;
+    public Pedido(Usuario usuario, EnderecoEntrega enderecoEntrega) {
+        if (usuario == null) {
+            throw new ValidationException("O usuário do pedido é obrigatório.");
+        }
+        if (enderecoEntrega == null) {
+            throw new ValidationException("O endereço de entrega do pedido é obrigatório.");
+        }
+        this.usuario = usuario;
         this.enderecoEntrega = enderecoEntrega;
+        this.dataPedido = LocalDateTime.now();
+        this.statusPedido = StatusPedido.PENDENTE;
+        this.valorTotal = BigDecimal.ZERO;
     }
 
     public Usuario getUsuario() {
@@ -60,33 +65,48 @@ public class Pedido extends BaseEntity {
         return statusPedido;
     }
 
-    public void setStatusPedido(StatusPedido statusPedido) {
-        this.statusPedido = statusPedido;
-    }
-
     public BigDecimal getValorTotal() {
         return valorTotal;
-    }
-
-    public void setValorTotal(BigDecimal valorTotal) {
-        this.valorTotal = valorTotal;
     }
 
     public EnderecoEntrega getEnderecoEntrega() {
         return enderecoEntrega;
     }
 
+    public ItemPedido adicionarItem(Produto produto, int quantidade) {
+        if (this.statusPedido != StatusPedido.PENDENTE) {
+            throw new ValidationException("Só é possível adicionar itens a um pedido em status PENDENTE.");
+        }
+        if (produto == null) {
+            throw new ValidationException("O produto do item é obrigatório.");
+        }
+        if (produto.getPreco() == null || produto.getPreco().signum() <= 0) {
+            throw new ValidationException("O produto '" + produto.getNome() + "' não possui preço válido.");
+        }
+        ItemPedido item = new ItemPedido(produto, quantidade, produto.getPreco());
+        addItem(item);
+        return item;
+    }
+
     public void addItem(ItemPedido item) {
         if (item != null) {
-            item.setPedido(this);
+            if (this.statusPedido != StatusPedido.PENDENTE) {
+                throw new ValidationException("Só é possível alterar itens de um pedido em status PENDENTE.");
+            }
+            item.atribuirPedido(this);
             this.itens.add(item);
+            calcularTotal();
         }
     }
 
     public void removeItem(ItemPedido item) {
         if (item != null) {
+            if (this.statusPedido != StatusPedido.PENDENTE) {
+                throw new ValidationException("Só é possível alterar itens de um pedido em status PENDENTE.");
+            }
             this.itens.remove(item);
-            item.setPedido(null);
+            item.atribuirPedido(null);
+            calcularTotal();
         }
     }
 

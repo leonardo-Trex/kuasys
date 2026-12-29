@@ -84,20 +84,28 @@
 
 ---
 
-## Fase 3 — Refatoração de Domínio, Performance e Infraestrutura *(integra `TODO_REFACTOR.md`)*
+## Fase 3A — Domínio Rico, Encapsulamento e Enums Seguros *(Concluída)*
 
-### Domínio Rico
-- [ ] Reduzir setters públicos nas entidades.
-- [ ] Criar construtores ricos validando invariantes obrigatórias.
-- [ ] Transformar `Produto` em modelo mais imutável (alterações via métodos semânticos como `alterarPreco`, `baixarEstoque`, `reporEstoque`).
-- [ ] Criar métodos de domínio para `Pedido` (ex.: `transitarPara`, `cancelar`, `adicionarItem` com validação).
-- [ ] Evoluir `valueOf(Long id)` nos enums para sinalizar códigos inválidos explicitamente.
+- [x] Reduzir setters públicos nas entidades (`Produto`, `Edicao`, `Pedido`, `ItemPedido`, `Colecao`, `Credito`, `Editora`, `Quadrinho`, `Quadrinista`, `Endereco`, `Usuario`), mantendo construtores sem argumentos `protected` (JPA) e helpers bidirecionais package-private.
+- [x] Criar construtores ricos validando invariantes obrigatórias (incluindo `RN-CAT-07` em `Edicao` e período de publicação em `Colecao`).
+- [x] Transformar `Produto` em modelo mais imutável com métodos semânticos (`alterarDadosBasicos`, `alterarPreco`, `ajustarEstoque`, `baixarEstoque`, `estornarEstoque`).
+- [x] Fortalecer o agregado `Pedido` / `ItemPedido` (remoção de `setStatusPedido`/`setValorTotal` públicos, `Pedido.adicionarItem(Produto, int)` validando status `PENDENTE` e recalculando `valorTotal` automaticamente).
+- [x] Evoluir `valueOf(Long id)` nos 5 enums (`GeneroQuadrinho`, `TipoCapa`, `StatusPedido`, `Perfil`, `FuncaoCredito`) para lançar `ValidationException` em códigos inválidos.
 
-### Performance e Banco de Dados
-- [ ] Adicionar **paginação, ordenação e filtros** em todos os endpoints de listagem (`GET`).
-- [ ] Revisar `FetchType` em todos os relacionamentos.
-- [ ] Revisar e eliminar consultas **N+1** com `@EntityGraph`, `JOIN FETCH` ou projeções DTO.
-- [ ] Adotar **Flyway** ou **Liquibase** para migrations versionadas, substituindo `hibernate-orm.schema-management.strategy=update` em `%prod` e limpando dados duplicados do `import.sql`.
+---
+
+## Fase 3B — Performance: Paginação, Ordenação, Filtros, `FetchType` e Eliminação de N+1 *(Concluída)*
+
+- [x] Adicionar **paginação, ordenação (com whitelist) e filtros** (`PageResponseDTO<T>`, `PageRequest`, `PageResult<T>`) em todos os endpoints `GET` de listagem dos 9 módulos.
+- [x] Revisar `FetchType` em todos os relacionamentos (`Pedido.usuario` e `Colecao.editora` corrigidos de `EAGER` implícito para `FetchType.LAZY` + `optional = false`, e `LAZY` explícito em `Quadrinho`/`Colecao`/`Edicao`/`Credito`/`Endereco`).
+- [x] Eliminar consultas **N+1** com `JOIN FETCH` (`Edicao`, `Credito`, `Endereco`, `findById*` e `PedidoRepository.findExpiradosAntesDe`) e paginação em 2 etapas (IDs paginados + `JOIN FETCH ... WHERE id IN :ids`) para coleções `@OneToMany` (`Colecao.edicoes` e `Pedido.itens -> produto`).
+
+---
+
+## Fase 3C — Migrations Versionadas (Flyway) e Limpeza do Seed de Desenvolvimento *(Concluída)*
+
+- [x] Adotar **Flyway (`quarkus-flyway`)** com `V1__create_initial_schema.sql` (todas as 10 tabelas, constraints únicas, FKs, `version` e índices de performance), substituindo `drop-and-create`/`update` por `hibernate-orm.schema-management.strategy=validate` em todos os perfis.
+- [x] Substituir `import.sql` legado por seed limpo exclusivo de `%dev` (`db/dev-seed/V2__dev_seed.sql`) com dados válidos (CPFs, CNPJs, CEPs, ISBN-13 e aderência à regra `RN-CAT-07`), validado por `MigrationResourcesTest`.
 
 ---
 

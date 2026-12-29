@@ -1,20 +1,23 @@
 package br.unitins.service.interfaces;
 
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.usuario.UsuarioCreateDTO;
 import br.unitins.dto.usuario.UsuarioResponseDTO;
 
-import java.util.List;
-
 public interface UsuarioService {
+
     UsuarioResponseDTO create(UsuarioCreateDTO dto);
 
-//    UsuarioResponseDTO update(Long id, UsuarioCreateDTO dto);
-
-    List<UsuarioResponseDTO> findAll();
+    PageResponseDTO<UsuarioResponseDTO> findAll(
+            String nome,
+            Boolean ativo,
+            int page,
+            int size,
+            String sort,
+            String direction
+    );
 
     UsuarioResponseDTO findById(Long id);
-
-    List<UsuarioResponseDTO> findByNome(String nome);
 
     UsuarioResponseDTO findByEmail(String email);
 

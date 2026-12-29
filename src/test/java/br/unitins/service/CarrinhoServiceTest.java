@@ -9,7 +9,11 @@ import br.unitins.dto.pedido.PedidoResponseDTO;
 import br.unitins.exceptions.ConflictException;
 import br.unitins.exceptions.ValidationException;
 import br.unitins.model.Edicao;
+import br.unitins.model.Editora;
+import br.unitins.model.Quadrinho;
+import br.unitins.model.enums.GeneroQuadrinho;
 import br.unitins.model.enums.StatusPedido;
+import br.unitins.model.enums.TipoCapa;
 import br.unitins.repository.CarrinhoRepository;
 import br.unitins.repository.EdicaoRepository;
 import br.unitins.security.CurrentUserService;
@@ -146,10 +150,12 @@ class CarrinhoServiceTest {
     }
 
     private static Edicao novaEdicao(String nome, BigDecimal preco, int estoque) {
-        Edicao e = new Edicao();
-        e.setNome(nome);
-        e.setPreco(preco);
-        e.setEstoque(estoque);
-        return e;
+        Editora editora = new Editora("Panini", "11.222.333/0001-81");
+        Quadrinho quadrinho = new Quadrinho(nome, "Sinopse", GeneroQuadrinho.ACAO);
+        return new Edicao(
+                nome, "Descrição", preco, estoque, 1,
+                null, "978-0-306-40615-7", 100,
+                TipoCapa.BROCHURA, "17x26", editora, quadrinho, null
+        );
     }
 }

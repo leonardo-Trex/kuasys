@@ -2,13 +2,19 @@ package br.unitins.resource;
 
 import br.unitins.model.BaseEntity;
 import br.unitins.model.Edicao;
+import br.unitins.model.Editora;
 import br.unitins.model.Endereco;
+import br.unitins.model.EnderecoEntrega;
 import br.unitins.model.Pedido;
+import br.unitins.model.Quadrinho;
 import br.unitins.model.Usuario;
+import br.unitins.model.enums.GeneroQuadrinho;
+import br.unitins.model.enums.TipoCapa;
 import br.unitins.repository.EdicaoRepository;
 import br.unitins.repository.EnderecoRepository;
 import br.unitins.repository.PedidoRepository;
 import br.unitins.repository.UsuarioRepository;
+import br.unitins.repository.common.PageResult;
 import br.unitins.security.Roles;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -19,11 +25,15 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 
 @QuarkusTest
@@ -56,27 +66,29 @@ class OwnershipEndpointTest {
         enderecoJoao = novoEndereco(10L, "Rua do João", joao);
         enderecoMaria = novoEndereco(20L, "Rua da Maria", maria);
 
-        pedidoJoao = novoPedido(100L, joao, new BigDecimal("50.00"));
-        pedidoMaria = novoPedido(200L, maria, new BigDecimal("80.00"));
+        Edicao edicao = novaEdicao(1L, "Watchmen #1", new BigDecimal("25.00"), 10);
 
-        Edicao edicao = new Edicao();
-        edicao.setNome("Watchmen #1");
-        edicao.setPreco(new BigDecimal("25.00"));
-        edicao.setEstoque(10);
-        setId(edicao, 1L);
+        pedidoJoao = novoPedido(100L, joao, enderecoJoao, edicao, 2);
+        pedidoMaria = novoPedido(200L, maria, enderecoMaria, edicao, 3);
 
         when(usuarioRepository.findByKeycloakId("kc-joao")).thenReturn(joao);
         when(usuarioRepository.findByKeycloakId("kc-maria")).thenReturn(maria);
 
-        when(enderecoRepository.findById(10L)).thenReturn(enderecoJoao);
-        when(enderecoRepository.findById(20L)).thenReturn(enderecoMaria);
+        when(enderecoRepository.findByIdComUsuario(10L)).thenReturn(enderecoJoao);
+        when(enderecoRepository.findByIdComUsuario(20L)).thenReturn(enderecoMaria);
         when(enderecoRepository.findByUsuarioId(1L)).thenReturn(List.of(enderecoJoao));
         when(enderecoRepository.findByUsuarioId(2L)).thenReturn(List.of(enderecoMaria));
+        when(enderecoRepository.buscarPaginado(eq(1L), isNull(), isNull(), any()))
+                .thenReturn(new PageResult<>(List.of(enderecoJoao), 1L));
+        when(enderecoRepository.buscarPaginado(eq(2L), isNull(), isNull(), any()))
+                .thenReturn(new PageResult<>(List.of(enderecoMaria), 1L));
 
-        when(pedidoRepository.findById(100L)).thenReturn(pedidoJoao);
-        when(pedidoRepository.findById(200L)).thenReturn(pedidoMaria);
-        when(pedidoRepository.findByUsuarioId(1L)).thenReturn(List.of(pedidoJoao));
-        when(pedidoRepository.findByUsuarioId(2L)).thenReturn(List.of(pedidoMaria));
+        when(pedidoRepository.findByIdComItens(100L)).thenReturn(pedidoJoao);
+        when(pedidoRepository.findByIdComItens(200L)).thenReturn(pedidoMaria);
+        when(pedidoRepository.buscarPaginado(any(), eq(1L), any()))
+                .thenReturn(new PageResult<>(List.of(pedidoJoao), 1L));
+        when(pedidoRepository.buscarPaginado(any(), eq(2L), any()))
+                .thenReturn(new PageResult<>(List.of(pedidoMaria), 1L));
 
         when(edicaoRepository.findById(1L)).thenReturn(edicao);
     }
@@ -90,9 +102,13 @@ class OwnershipEndpointTest {
 
         given().when().get("/enderecos/me")
                 .then().statusCode(200)
-                .body("$", hasSize(1))
-                .body("[0].logradouro", equalTo("Rua do João"))
-                .body("[0].principal", equalTo(true));
+                .body("items", hasSize(1))
+                .body("items[0].logradouro", equalTo("Rua do João"))
+                .body("items[0].principal", equalTo(true))
+                .body("page", equalTo(0))
+                .body("size", equalTo(20))
+                .body("totalElements", equalTo(1))
+                .body("totalPages", equalTo(1));
 
         given().when().get("/enderecos/10")
                 .then().statusCode(200)
@@ -100,7 +116,8 @@ class OwnershipEndpointTest {
 
         given().when().get("/enderecos/usuario/1")
                 .then().statusCode(200)
-                .body("$", hasSize(1));
+                .body("items", hasSize(1))
+                .body("totalElements", equalTo(1));
 
         given().contentType(ContentType.JSON)
                 .body("""
@@ -119,7 +136,8 @@ class OwnershipEndpointTest {
 
         given().when().get("/pedidos/me")
                 .then().statusCode(200)
-                .body("$", hasSize(1));
+                .body("items", hasSize(1))
+                .body("totalElements", equalTo(1));
 
         given().when().get("/pedidos/100")
                 .then().statusCode(200)
@@ -211,7 +229,7 @@ class OwnershipEndpointTest {
 
         given().when().get("/enderecos/usuario/2")
                 .then().statusCode(200)
-                .body("$", hasSize(1));
+                .body("items", hasSize(1));
 
         given().contentType(ContentType.JSON)
                 .body("""
@@ -253,31 +271,35 @@ class OwnershipEndpointTest {
     }
 
     private static Usuario novoUsuario(Long id, String keycloakId, String nome, String email) {
-        Usuario u = new Usuario(keycloakId);
-        u.setNome(nome);
-        u.setEmail(email);
-        u.setCpf("111.222.333-0" + id);
+        Usuario u = new Usuario(keycloakId, nome, email, "111.222.333-0" + id, "(63) 99999-000" + id);
         setId(u, id);
         return u;
     }
 
     private static Endereco novoEndereco(Long id, String logradouro, Usuario usuario) {
-        Endereco e = new Endereco();
-        e.setLogradouro(logradouro);
-        e.setNumero("10");
-        e.setBairro("Centro");
-        e.setCidade("Palmas");
-        e.setEstado("TO");
-        e.setCep("77000-000");
-        e.setPrincipal(true);
+        Endereco e = new Endereco(logradouro, "10", null, "Centro", "Palmas", "TO", "77000-000", true);
         usuario.addEndereco(e);
         setId(e, id);
         return e;
     }
 
-    private static Pedido novoPedido(Long id, Usuario usuario, BigDecimal total) {
-        Pedido p = new Pedido(usuario);
-        p.setValorTotal(total);
+    private static Edicao novaEdicao(Long id, String nome, BigDecimal preco, int estoque) {
+        Editora editora = new Editora("Panini", "11.222.333/0001-81");
+        setId(editora, 1L);
+        Quadrinho quadrinho = new Quadrinho("Watchmen", "Clássico", GeneroQuadrinho.ACAO);
+        setId(quadrinho, 1L);
+        Edicao edicao = new Edicao(
+                nome, "Edição especial", preco, estoque, 1,
+                LocalDate.of(2020, 1, 1), "978-0-306-40615-7", 500,
+                TipoCapa.CAPA_DURA, "17x26", editora, quadrinho, null
+        );
+        setId(edicao, id);
+        return edicao;
+    }
+
+    private static Pedido novoPedido(Long id, Usuario usuario, Endereco endereco, Edicao edicao, int quantidade) {
+        Pedido p = new Pedido(usuario, EnderecoEntrega.from(endereco));
+        p.adicionarItem(edicao, quantidade);
         setId(p, id);
         return p;
     }

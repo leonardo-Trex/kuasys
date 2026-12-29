@@ -1,5 +1,6 @@
 package br.unitins.model;
 
+import br.unitins.exceptions.ValidationException;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
@@ -12,7 +13,6 @@ public class ItemPedido extends BaseEntity {
     private Produto produto;
 
     @Column(nullable = false)
-//    TODO talvez um Long para evitar pequenas conversões?
     private Integer quantidade;
 
     @Column(name = "preco_unitario", precision = 19, scale = 2, nullable = false)
@@ -22,38 +22,41 @@ public class ItemPedido extends BaseEntity {
     @JoinColumn(name = "pedido_id", nullable = false)
     private Pedido pedido;
 
-    public ItemPedido() {
+    protected ItemPedido() {
+    }
+
+    public ItemPedido(Produto produto, Integer quantidade, BigDecimal precoUnitario) {
+        if (produto == null) {
+            throw new ValidationException("O produto do item do pedido é obrigatório.");
+        }
+        if (quantidade == null || quantidade <= 0) {
+            throw new ValidationException("A quantidade do item deve ser maior que zero.");
+        }
+        if (precoUnitario == null || precoUnitario.signum() <= 0) {
+            throw new ValidationException("O preço unitário do item deve ser maior que zero.");
+        }
+        this.produto = produto;
+        this.quantidade = quantidade;
+        this.precoUnitario = precoUnitario;
     }
 
     public Produto getProduto() {
         return produto;
     }
 
-    public void setProduto(Produto produto) {
-        this.produto = produto;
-    }
-
     public Integer getQuantidade() {
         return quantidade;
-    }
-
-    public void setQuantidade(Integer quantidade) {
-        this.quantidade = quantidade;
     }
 
     public BigDecimal getPrecoUnitario() {
         return precoUnitario;
     }
 
-    public void setPrecoUnitario(BigDecimal precoUnitario) {
-        this.precoUnitario = precoUnitario;
-    }
-
     public Pedido getPedido() {
         return pedido;
     }
 
-    public void setPedido(Pedido pedido) {
+    void atribuirPedido(Pedido pedido) {
         this.pedido = pedido;
     }
 

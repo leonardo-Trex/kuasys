@@ -1,5 +1,7 @@
 package br.unitins.model.enums;
 
+import br.unitins.exceptions.ValidationException;
+
 public enum GeneroQuadrinho {
     ACAO(1L, "Ação"),
     AVENTURA(2L, "Aventura"),
@@ -23,15 +25,16 @@ public enum GeneroQuadrinho {
         return nome;
     }
 
-    //    TODO: melhorar essa verificação de null, retorno deve ser algo do tipo status inválido!
     public static GeneroQuadrinho valueOf(Long id) {
-        if (id == null)
+        if (id == null) {
             return null;
+        }
 
         for (GeneroQuadrinho gq : values()) {
-            if (gq.getId().equals(id))
+            if (gq.getId().equals(id)) {
                 return gq;
+            }
         }
-        return null;
+        throw new ValidationException("Código inválido para gênero de quadrinho: " + id);
     }
 }

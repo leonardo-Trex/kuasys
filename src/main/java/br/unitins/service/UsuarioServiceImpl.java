@@ -1,5 +1,7 @@
 package br.unitins.service;
 
+import br.unitins.dto.common.PageRequest;
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.usuario.UsuarioCreateDTO;
 import br.unitins.dto.usuario.UsuarioResponseDTO;
 import br.unitins.exceptions.ConflictException;
@@ -7,6 +9,7 @@ import br.unitins.mapper.UsuarioMapper;
 import br.unitins.model.Usuario;
 import br.unitins.model.enums.Perfil;
 import br.unitins.repository.UsuarioRepository;
+import br.unitins.repository.common.PageResult;
 import br.unitins.security.CurrentUserService;
 import br.unitins.service.interfaces.KeycloakService;
 import br.unitins.service.interfaces.UsuarioService;
@@ -15,10 +18,17 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.NotFoundException;
 
-import java.util.List;
+import java.util.Map;
 
 @ApplicationScoped
 public class UsuarioServiceImpl implements UsuarioService {
+
+    private static final Map<String, String> SORT_FIELDS = Map.of(
+            "id", "u.id",
+            "nome", "u.nome",
+            "email", "u.email",
+            "dataCadastro", "u.dataCadastro"
+    );
 
     @Inject
     UsuarioRepository repository;
@@ -33,10 +43,22 @@ public class UsuarioServiceImpl implements UsuarioService {
     KeycloakService keycloakService;
 
     @Override
-    public List<UsuarioResponseDTO> findAll() {
-
-        List<Usuario> lista = repository.findAll().list();
-        return mapper.toResponseDTO(lista);
+    public PageResponseDTO<UsuarioResponseDTO> findAll(
+            String nome,
+            Boolean ativo,
+            int page,
+            int size,
+            String sort,
+            String direction
+    ) {
+        PageRequest pageRequest = PageRequest.of(page, size, sort, direction, SORT_FIELDS, "nome");
+        PageResult<Usuario> resultado = repository.buscarPaginado(nome, ativo, pageRequest);
+        return PageResponseDTO.of(
+                mapper.toResponseDTO(resultado.items()),
+                pageRequest.page(),
+                pageRequest.size(),
+                resultado.totalElements()
+        );
     }
 
     @Override
@@ -47,13 +69,6 @@ public class UsuarioServiceImpl implements UsuarioService {
             throw new NotFoundException("Usuário não encontrado.");
         }
         return mapper.toResponseDTO(u);
-    }
-
-    @Override
-    public List<UsuarioResponseDTO> findByNome(String nome) {
-
-        List<Usuario> usuarios = repository.findByNome(nome).list();
-        return mapper.toResponseDTO(usuarios);
     }
 
     @Override

@@ -25,7 +25,7 @@ O Kuasys fornece os recursos necessários para operar uma loja virtual de quadri
    ```bash
    ./mvnw quarkus:dev
    ```
-   A API ficará disponível em `http://localhost:8081` e a documentação interativa (Swagger UI) em `http://localhost:8081/q/swagger-ui`.
+   O Flyway aplica automaticamente o schema e os dados iniciais de desenvolvimento na primeira inicialização. A API ficará disponível em `http://localhost:8081` e a documentação interativa (Swagger UI) em `http://localhost:8081/q/swagger-ui`.
 
 4. Para executar os testes automatizados:
    ```bash

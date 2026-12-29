@@ -1,5 +1,6 @@
 package br.unitins.model.enums;
 
+import br.unitins.exceptions.ValidationException;
 import br.unitins.security.Roles;
 
 public enum Perfil {
@@ -28,16 +29,16 @@ public enum Perfil {
         return keycloakRole;
     }
 
-//    TODO: melhorar essa verificação de null, retorno deve ser algo do tipo status inválido!
-
     public static Perfil valueOf(Long id) {
-        if (id == null)
+        if (id == null) {
             return null;
+        }
 
         for (Perfil perfil : values()) {
-            if (perfil.getId().equals(id))
+            if (perfil.getId().equals(id)) {
                 return perfil;
+            }
         }
-        return null;
+        throw new ValidationException("Código inválido para perfil: " + id);
     }
 }

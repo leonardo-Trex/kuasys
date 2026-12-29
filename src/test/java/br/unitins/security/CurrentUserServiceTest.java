@@ -134,7 +134,7 @@ class CurrentUserServiceTest {
     }
 
     private static Usuario novoUsuario(Long id, String keycloakId) {
-        Usuario usuario = new Usuario(keycloakId);
+        Usuario usuario = new Usuario(keycloakId, "Usuário " + id, "user" + id + "@email.com", "111.222.333-0" + id, null);
         try {
             Field idField = BaseEntity.class.getDeclaredField("id");
             idField.setAccessible(true);

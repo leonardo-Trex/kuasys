@@ -1,5 +1,7 @@
 package br.unitins.service;
 
+import br.unitins.dto.common.PageRequest;
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.itempedido.ItemPedidoCreateDTO;
 import br.unitins.dto.pedido.PedidoCreateDTO;
 import br.unitins.dto.pedido.PedidoResponseDTO;
@@ -8,14 +10,19 @@ import br.unitins.exceptions.ValidationException;
 import br.unitins.mapper.PedidoMapper;
 import br.unitins.model.BaseEntity;
 import br.unitins.model.Edicao;
+import br.unitins.model.Editora;
 import br.unitins.model.Endereco;
-import br.unitins.model.ItemPedido;
+import br.unitins.model.EnderecoEntrega;
 import br.unitins.model.Pedido;
+import br.unitins.model.Quadrinho;
 import br.unitins.model.Usuario;
+import br.unitins.model.enums.GeneroQuadrinho;
 import br.unitins.model.enums.StatusPedido;
+import br.unitins.model.enums.TipoCapa;
 import br.unitins.repository.EdicaoRepository;
 import br.unitins.repository.EnderecoRepository;
 import br.unitins.repository.PedidoRepository;
+import br.unitins.repository.common.PageResult;
 import br.unitins.security.CurrentUserService;
 import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.NotFoundException;
@@ -28,6 +35,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -36,6 +44,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -74,7 +84,7 @@ public class PedidoServiceTest {
         PedidoResponseDTO resposta = novaResposta(10L, 1L, StatusPedido.PENDENTE, new BigDecimal("40.00"));
 
         when(currentUserService.getUsuarioAutenticado()).thenReturn(usuario);
-        when(enderecoRepository.findById(10L)).thenReturn(endereco);
+        when(enderecoRepository.findByIdComUsuario(10L)).thenReturn(endereco);
         doNothing().when(currentUserService).assertOwnerOrAdmin(usuario);
         when(edicaoRepository.findById(1L)).thenReturn(edicao);
         when(pedidoMapper.toResponseDTO(any(Pedido.class))).thenReturn(resposta);
@@ -102,7 +112,7 @@ public class PedidoServiceTest {
         PedidoCreateDTO pedidoDTO = new PedidoCreateDTO(10L, List.of(new ItemPedidoCreateDTO(1L, 2)));
 
         when(currentUserService.getUsuarioAutenticado()).thenReturn(usuario);
-        when(enderecoRepository.findById(10L)).thenReturn(endereco);
+        when(enderecoRepository.findByIdComUsuario(10L)).thenReturn(endereco);
         doNothing().when(currentUserService).assertOwnerOrAdmin(usuario);
         when(edicaoRepository.findById(1L)).thenReturn(edicao);
 
@@ -119,7 +129,7 @@ public class PedidoServiceTest {
         PedidoCreateDTO pedidoDTO = new PedidoCreateDTO(20L, List.of(new ItemPedidoCreateDTO(1L, 1)));
 
         when(currentUserService.getUsuarioAutenticado()).thenReturn(joao);
-        when(enderecoRepository.findById(20L)).thenReturn(enderecoDaMaria);
+        when(enderecoRepository.findByIdComUsuario(20L)).thenReturn(enderecoDaMaria);
         doThrow(new ForbiddenException()).when(currentUserService).assertOwnerOrAdmin(maria);
 
         assertThrows(ForbiddenException.class, () -> pedidoService.createPedido(pedidoDTO));
@@ -139,12 +149,12 @@ public class PedidoServiceTest {
         Usuario usuario = novoUsuario(1L, "kc-joao");
         PedidoCreateDTO dtoEnderecoInexistente = new PedidoCreateDTO(999L, List.of(new ItemPedidoCreateDTO(1L, 1)));
         when(currentUserService.getUsuarioAutenticado()).thenReturn(usuario);
-        when(enderecoRepository.findById(999L)).thenReturn(null);
+        when(enderecoRepository.findByIdComUsuario(999L)).thenReturn(null);
         assertThrows(NotFoundException.class, () -> pedidoService.createPedido(dtoEnderecoInexistente));
 
         Endereco endereco = novoEndereco(10L, usuario);
         PedidoCreateDTO dtoEdicaoInexistente = new PedidoCreateDTO(10L, List.of(new ItemPedidoCreateDTO(999L, 1)));
-        when(enderecoRepository.findById(10L)).thenReturn(endereco);
+        when(enderecoRepository.findByIdComUsuario(10L)).thenReturn(endereco);
         doNothing().when(currentUserService).assertOwnerOrAdmin(usuario);
         when(edicaoRepository.findById(999L)).thenReturn(null);
         assertThrows(NotFoundException.class, () -> pedidoService.createPedido(dtoEdicaoInexistente));
@@ -156,7 +166,7 @@ public class PedidoServiceTest {
         Edicao edicao = novaEdicao("Sandman", new BigDecimal("50.00"), 5);
         Pedido pedido = novoPedidoComItem(joao, edicao, 2);
 
-        when(pedidoRepository.findById(10L)).thenReturn(pedido);
+        when(pedidoRepository.findByIdComItens(10L)).thenReturn(pedido);
         when(pedidoMapper.toResponseDTO(pedido)).thenReturn(novaResposta(10L, 1L, StatusPedido.AGUARDANDO_PAGAMENTO, new BigDecimal("100.00")));
 
         // Transição inválida: pular direto para PAGO
@@ -185,11 +195,12 @@ public class PedidoServiceTest {
         Edicao edicao = novaEdicao("Sandman", new BigDecimal("50.00"), 5);
         Pedido pedido = novoPedidoComItem(joao, edicao, 2);
 
-        when(pedidoRepository.findById(10L)).thenReturn(pedido);
+        when(pedidoRepository.findByIdComItens(10L)).thenReturn(pedido);
         doNothing().when(currentUserService).assertOwnerOrAdmin(joao);
 
         // Cliente não pode cancelar pedido já PAGO
-        pedido.setStatusPedido(StatusPedido.PAGO);
+        pedido.avancarStatus(StatusPedido.AGUARDANDO_PAGAMENTO);
+        pedido.avancarStatus(StatusPedido.PAGO);
         when(currentUserService.isAdmin()).thenReturn(false);
         assertThrows(ForbiddenException.class, () -> pedidoService.cancelarPedido(10L));
         assertEquals(5, edicao.getEstoque());
@@ -223,37 +234,39 @@ public class PedidoServiceTest {
     @Test
     void findByUsuario_DeveRetornarApenasPedidosDoUsuarioAutenticado() {
         Usuario joao = novoUsuario(1L, "kc-joao");
-        Pedido pedido = new Pedido(joao);
+        Pedido pedido = novoPedidoSemItens(joao);
         PedidoResponseDTO resposta = novaResposta(10L, 1L, StatusPedido.PENDENTE, new BigDecimal("40.00"));
 
         when(currentUserService.getUsuarioAutenticado()).thenReturn(joao);
-        when(pedidoRepository.findByUsuarioId(1L)).thenReturn(List.of(pedido));
+        when(pedidoRepository.buscarPaginado(isNull(), eq(1L), any(PageRequest.class)))
+                .thenReturn(new PageResult<>(List.of(pedido), 1L));
         when(pedidoMapper.toResponseDTOList(List.of(pedido))).thenReturn(List.of(resposta));
 
-        List<PedidoResponseDTO> resultado = pedidoService.findByUsuario();
+        PageResponseDTO<PedidoResponseDTO> resultado = pedidoService.findByUsuario(null, 0, 20, null, "desc");
 
-        assertEquals(List.of(resposta), resultado);
-        verify(pedidoRepository).findByUsuarioId(1L);
+        assertEquals(List.of(resposta), resultado.items());
+        assertEquals(1L, resultado.totalElements());
+        verify(pedidoRepository).buscarPaginado(isNull(), eq(1L), any(PageRequest.class));
     }
 
     @Test
     void findById_DeveRetornarPedidoQuandoForDonoOuAdminELancarErrosAdequados() {
         Usuario joao = novoUsuario(1L, "kc-joao");
-        Pedido pedido = new Pedido(joao);
+        Pedido pedido = novoPedidoSemItens(joao);
         PedidoResponseDTO resposta = novaResposta(10L, 1L, StatusPedido.PENDENTE, new BigDecimal("40.00"));
 
-        when(pedidoRepository.findById(10L)).thenReturn(pedido);
+        when(pedidoRepository.findByIdComItens(10L)).thenReturn(pedido);
         doNothing().when(currentUserService).assertOwnerOrAdmin(joao);
         when(pedidoMapper.toResponseDTO(pedido)).thenReturn(resposta);
         assertSame(resposta, pedidoService.findById(10L));
 
         Usuario maria = novoUsuario(2L, "kc-maria");
-        Pedido pedidoMaria = new Pedido(maria);
-        when(pedidoRepository.findById(20L)).thenReturn(pedidoMaria);
+        Pedido pedidoMaria = novoPedidoSemItens(maria);
+        when(pedidoRepository.findByIdComItens(20L)).thenReturn(pedidoMaria);
         doThrow(new ForbiddenException()).when(currentUserService).assertOwnerOrAdmin(maria);
         assertThrows(ForbiddenException.class, () -> pedidoService.findById(20L));
 
-        when(pedidoRepository.findById(999L)).thenReturn(null);
+        when(pedidoRepository.findByIdComItens(999L)).thenReturn(null);
         assertThrows(NotFoundException.class, () -> pedidoService.findById(999L));
     }
 
@@ -262,40 +275,35 @@ public class PedidoServiceTest {
     }
 
     private static Edicao novaEdicao(String nome, BigDecimal preco, int estoque) {
-        Edicao e = new Edicao();
-        e.setNome(nome);
-        e.setPreco(preco);
-        e.setEstoque(estoque);
-        return e;
+        Editora editora = new Editora("Panini", "11.222.333/0001-81");
+        Quadrinho quadrinho = new Quadrinho(nome, "Sinopse", GeneroQuadrinho.ACAO);
+        return new Edicao(
+                nome, "Edição especial", preco, estoque, 1,
+                LocalDate.of(2020, 1, 1), "978-0-306-40615-7", 500,
+                TipoCapa.CAPA_DURA, "17x26", editora, quadrinho, null
+        );
+    }
+
+    private static Pedido novoPedidoSemItens(Usuario usuario) {
+        Endereco endereco = novoEndereco(10L, usuario);
+        return new Pedido(usuario, EnderecoEntrega.from(endereco));
     }
 
     private static Pedido novoPedidoComItem(Usuario usuario, Edicao edicao, int quantidade) {
-        Pedido p = new Pedido(usuario);
-        ItemPedido item = new ItemPedido();
-        item.setProduto(edicao);
-        item.setQuantidade(quantidade);
-        item.setPrecoUnitario(edicao.getPreco());
-        p.addItem(item);
-        p.calcularTotal();
+        Pedido p = novoPedidoSemItens(usuario);
+        p.adicionarItem(edicao, quantidade);
         return p;
     }
 
     private static Endereco novoEndereco(Long id, Usuario usuario) {
-        Endereco e = new Endereco();
-        e.setLogradouro("Rua das Acácias");
-        e.setNumero("120");
-        e.setBairro("Centro");
-        e.setCidade("Palmas");
-        e.setEstado("TO");
-        e.setCep("77000-000");
-        e.setPrincipal(true);
+        Endereco e = new Endereco("Rua das Acácias", "120", null, "Centro", "Palmas", "TO", "77000-000", true);
         usuario.addEndereco(e);
         setId(e, id);
         return e;
     }
 
     private static Usuario novoUsuario(Long id, String keycloakId) {
-        Usuario usuario = new Usuario(keycloakId);
+        Usuario usuario = new Usuario(keycloakId, "Usuário " + id, "user" + id + "@email.com", "111.222.333-0" + id, null);
         setId(usuario, id);
         return usuario;
     }

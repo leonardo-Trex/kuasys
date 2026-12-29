@@ -1,16 +1,22 @@
 package br.unitins.service.interfaces;
 
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.quadrinho.QuadrinhoCreateDTO;
 import br.unitins.dto.quadrinho.QuadrinhoResponseDTO;
-
-import java.util.List;
+import br.unitins.model.enums.GeneroQuadrinho;
 
 public interface QuadrinhoService {
-    List<QuadrinhoResponseDTO> findAll();
+
+    PageResponseDTO<QuadrinhoResponseDTO> findAll(
+            String titulo,
+            GeneroQuadrinho genero,
+            int page,
+            int size,
+            String sort,
+            String direction
+    );
 
     QuadrinhoResponseDTO findById(Long id);
-
-    List<QuadrinhoResponseDTO> findByTitulo(String titulo);
 
     QuadrinhoResponseDTO create(QuadrinhoCreateDTO dto);
 

@@ -1,5 +1,6 @@
 package br.unitins.resource;
 
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.editora.EditoraCreateDTO;
 import br.unitins.dto.editora.EditoraResponseDTO;
 import br.unitins.security.Roles;
@@ -13,8 +14,6 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
 
-import java.util.List;
-
 @Path("/editoras")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
@@ -25,12 +24,15 @@ public class EditoraResource {
 
     @GET
     @PermitAll
-    public Response buscarTodos() {
-
-        List<EditoraResponseDTO> lista = service.findAll();
-        return Response
-                .ok(lista)
-                .build();
+    public Response buscarTodos(
+            @QueryParam("nome") String nome,
+            @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("20") int size,
+            @QueryParam("sort") String sort,
+            @QueryParam("direction") @DefaultValue("asc") String direction
+    ) {
+        PageResponseDTO<EditoraResponseDTO> pagina = service.findAll(nome, page, size, sort, direction);
+        return Response.ok(pagina).build();
     }
 
     @GET

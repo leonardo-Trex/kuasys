@@ -1,16 +1,20 @@
 package br.unitins.service.interfaces;
 
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.editora.EditoraCreateDTO;
 import br.unitins.dto.editora.EditoraResponseDTO;
 
-import java.util.List;
-
 public interface EditoraService {
-    List<EditoraResponseDTO> findAll();
+
+    PageResponseDTO<EditoraResponseDTO> findAll(
+            String nome,
+            int page,
+            int size,
+            String sort,
+            String direction
+    );
 
     EditoraResponseDTO findById(Long id);
-
-    List<EditoraResponseDTO> findByNome(String nome);
 
     EditoraResponseDTO create(EditoraCreateDTO dto);
 

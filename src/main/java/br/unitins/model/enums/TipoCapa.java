@@ -1,5 +1,7 @@
 package br.unitins.model.enums;
 
+import br.unitins.exceptions.ValidationException;
+
 public enum TipoCapa {
     BROCHURA(1L, "Brochura"),
     CAPA_DURA(2L, "Capa Dura"),
@@ -22,16 +24,16 @@ public enum TipoCapa {
         return nome;
     }
 
-//    TODO: melhorar essa verificação de null, retorno deve ser algo do tipo status inválido!
-
     public static TipoCapa valueOf(Long id) {
-        if (id == null)
+        if (id == null) {
             return null;
+        }
 
         for (TipoCapa tc : values()) {
-            if (tc.getId().equals(id))
+            if (tc.getId().equals(id)) {
                 return tc;
+            }
         }
-        return null;
+        throw new ValidationException("Código inválido para tipo de capa: " + id);
     }
 }

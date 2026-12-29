@@ -47,17 +47,14 @@
   - `NotFoundException` / `ForbiddenException` -> respostas não padronizadas em `ProblemDetail`.
   - Violações de integridade do banco (`PersistenceException` / `ConstraintViolationException` do Hibernate para CPF, e-mail ou ISBN duplicados, ou exclusão com FK referenciada) -> hoje estouram como `500 Internal Server Error`.
 
-### 3.3 Escalabilidade, Performance e Persistência
-- **Ausência de paginação, ordenação e filtros**: todos os endpoints `GET` de coleção (`findAll`) carregam a tabela inteira na memória (`repository.findAll().list()`).
-- **Risco de consultas N+1**: relacionamentos `LAZY` em `Edicao` (`colecao`, `editora`, `quadrinho`), `Colecao` (`edicoes`) e `Pedido` (`itens`) são percorridos pelos mappers durante listagens, disparando múltiplas queries extras por registro sem `@EntityGraph`, `JOIN FETCH` ou projeções DTO.
-- **Ausência de controle de concorrência otimista (`@Version`)**: `BaseEntity` não possui `@Version`, tornando atualizações concorrentes de `Produto.estoque` vulneráveis a *lost updates*.
-- **Gestão de schema sem migrations versionadas**:
-  - `%dev` usa `drop-and-create` + `import.sql` (que contém dados de teste repetidos, como `'Layo'` duplicado em `tb_quadrinista` e 3 edições diferentes todas nomeadas `'Porradaria'`).
-  - `%prod` usa `quarkus.hibernate-orm.schema-management.strategy=update`, prática desaconselhada em produção por risco de alterações destrutivas ou inconsistentes de schema. Recomenda-se **Flyway** ou **Liquibase**.
+### 3.3 Escalabilidade, Performance e Persistência *(resolvido — Fases 2A, 3B e 3C)*
+- ~~Ausência de paginação, ordenação e filtros~~ *(resolvido na Fase 3B — contrato `PageResponseDTO<T>` com whitelist de ordenação e filtros em todos os `GET` de listagem)*.
+- ~~Risco de consultas N+1 e `EAGER` implícito~~ *(resolvido na Fase 3B — `FetchType.LAZY` em todos os relacionamentos, `JOIN FETCH` em `Edicao`/`Credito`/`Endereco`/`findById*`/`findExpiradosAntesDe` e paginação em 2 etapas em `Colecao` e `Pedido`)*.
+- ~~Ausência de controle de concorrência otimista (`@Version`)~~ *(resolvido na Fase 2A — `@Version` em `BaseEntity` e mapeamento `409 Conflict`)*.
+- ~~Gestão de schema sem migrations versionadas e `import.sql` sujo~~ *(resolvido na Fase 3C — Flyway com `V1__create_initial_schema.sql`, `schema-management.strategy=validate` e seed limpo exclusivo de `%dev` em `db/dev-seed/V2__dev_seed.sql`)*.
 
-### 3.4 Encapsulamento do Domínio
-- Conforme já registrado no antigo `TODO_REFACTOR.md`, entidades como `Produto` e `Edicao` expõem setters públicos para quase todos os atributos (modelo anêmico), sem construtores ricos nem métodos de domínio para proteger invariantes (ex.: baixar/estornar estoque em `Produto`, transitar status em `Pedido`).
-- Enums (`GeneroQuadrinho`, `TipoCapa`, `StatusPedido`, `Perfil`) retornam `null` em `valueOf(Long id)` para códigos inválidos em vez de sinalizar erro explícito de domínio.
+### 3.4 Encapsulamento do Domínio *(resolvido — Fase 3A)*
+- ~~Entidades anêmicas com setters públicos e enums retornando `null` silenciosamente~~ — resolvido na **Fase 3A**: todas as 11 entidades adotam construtores `protected` (JPA) + construtores ricos com validação de invariantes e métodos semânticos (`alterarPreco`, `ajustarEstoque`, `adicionarItem`, `atualizar`, `marcarComoPrincipal`, `ativar`/`desativar`), e os 5 enums lançam `ValidationException` em códigos inválidos no `valueOf(Long id)`.
 
 ### 3.5 Observabilidade e Operação
 - Não há extensões de health check (`quarkus-smallrye-health`), métricas (`quarkus-micrometer`) nem padrão uniforme de logging estruturado (apenas `KeycloakServiceImpl` declara `Logger`).

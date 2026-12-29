@@ -1,5 +1,7 @@
 package br.unitins.service;
 
+import br.unitins.dto.common.PageRequest;
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.endereco.EnderecoCreateDTO;
 import br.unitins.dto.endereco.EnderecoResponseDTO;
 import br.unitins.mapper.EnderecoMapper;
@@ -7,11 +9,13 @@ import br.unitins.model.BaseEntity;
 import br.unitins.model.Endereco;
 import br.unitins.model.Usuario;
 import br.unitins.repository.EnderecoRepository;
+import br.unitins.repository.common.PageResult;
 import br.unitins.security.CurrentUserService;
 import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.NotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -24,6 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -48,10 +55,10 @@ class EnderecoServiceOwnershipTest {
     @Test
     void findById_deveRetornarEnderecoQuandoDonoOuAdmin() {
         Usuario joao = novoUsuario(1L, "kc-joao");
-        Endereco endereco = novoEndereco(10L, joao);
+        Endereco endereco = novoEndereco(10L, joao, true);
         EnderecoResponseDTO dto = novaResposta(10L, 1L);
 
-        when(repository.findById(10L)).thenReturn(endereco);
+        when(repository.findByIdComUsuario(10L)).thenReturn(endereco);
         doNothing().when(currentUserService).assertOwnerOrAdmin(joao);
         when(mapper.toResponseDTO(endereco)).thenReturn(dto);
 
@@ -64,9 +71,9 @@ class EnderecoServiceOwnershipTest {
     @Test
     void findById_deveLancarForbiddenQuandoDeOutroUsuario() {
         Usuario maria = novoUsuario(2L, "kc-maria");
-        Endereco endereco = novoEndereco(20L, maria);
+        Endereco endereco = novoEndereco(20L, maria, true);
 
-        when(repository.findById(20L)).thenReturn(endereco);
+        when(repository.findByIdComUsuario(20L)).thenReturn(endereco);
         doThrow(new ForbiddenException()).when(currentUserService).assertOwnerOrAdmin(maria);
 
         assertThrows(ForbiddenException.class, () -> service.findById(20L));
@@ -75,7 +82,7 @@ class EnderecoServiceOwnershipTest {
 
     @Test
     void findById_deveLancarNotFoundQuandoInexistente() {
-        when(repository.findById(999L)).thenReturn(null);
+        when(repository.findByIdComUsuario(999L)).thenReturn(null);
 
         assertThrows(NotFoundException.class, () -> service.findById(999L));
     }
@@ -84,69 +91,70 @@ class EnderecoServiceOwnershipTest {
     void findByUsuarioId_deveValidarOwnershipAntesDeConsultar() {
         doThrow(new ForbiddenException()).when(currentUserService).assertOwnerOrAdminByUsuarioId(2L);
 
-        assertThrows(ForbiddenException.class, () -> service.findByUsuarioId(2L));
-        verify(repository, never()).findByUsuarioId(2L);
+        assertThrows(ForbiddenException.class, () -> service.findByUsuarioId(2L, 0, 20, null, "asc"));
+        verify(repository, never()).buscarPaginado(eq(2L), isNull(), isNull(), any(PageRequest.class));
     }
 
     @Test
     void findByUsuarioAutenticado_deveRetornarApenasEnderecosDoUsuarioLogado() {
         Usuario joao = novoUsuario(1L, "kc-joao");
-        Endereco endereco = novoEndereco(10L, joao);
+        Endereco endereco = novoEndereco(10L, joao, true);
         EnderecoResponseDTO dto = novaResposta(10L, 1L);
 
         when(currentUserService.getUsuarioAutenticado()).thenReturn(joao);
-        when(repository.findByUsuarioId(1L)).thenReturn(List.of(endereco));
+        when(repository.buscarPaginado(eq(1L), isNull(), isNull(), any(PageRequest.class)))
+                .thenReturn(new PageResult<>(List.of(endereco), 1L));
         when(mapper.toResponseDTO(List.of(endereco))).thenReturn(List.of(dto));
 
-        List<EnderecoResponseDTO> resultado = service.findByUsuarioAutenticado();
+        PageResponseDTO<EnderecoResponseDTO> resultado = service.findByUsuarioAutenticado(0, 20, null, "asc");
 
-        assertEquals(List.of(dto), resultado);
+        assertEquals(List.of(dto), resultado.items());
+        assertEquals(1L, resultado.totalElements());
     }
 
     @Test
     void create_deveVincularAoUsuarioAutenticadoEDefinirPrincipalNoPrimeiroEndereco() {
         Usuario joao = novoUsuario(1L, "kc-joao");
         EnderecoCreateDTO dto = novoCreateDTO();
-        Endereco endereco = new Endereco();
         EnderecoResponseDTO resposta = novaResposta(10L, 1L);
 
         when(currentUserService.getUsuarioAutenticado()).thenReturn(joao);
-        when(mapper.toEntity(dto)).thenReturn(endereco);
         when(repository.findByUsuarioId(1L)).thenReturn(List.of());
-        when(mapper.toResponseDTO(endereco)).thenReturn(resposta);
+        when(mapper.toResponseDTO(any(Endereco.class))).thenReturn(resposta);
 
         EnderecoResponseDTO resultado = service.create(dto);
 
         assertSame(resposta, resultado);
-        assertSame(joao, endereco.getUsuario());
-        assertTrue(endereco.getPrincipal());
-        verify(repository).persist(endereco);
+        ArgumentCaptor<Endereco> captor = ArgumentCaptor.forClass(Endereco.class);
+        verify(repository).persist(captor.capture());
+        assertSame(joao, captor.getValue().getUsuario());
+        assertTrue(captor.getValue().getPrincipal());
     }
 
     @Test
     void create_deveDefinirPrincipalFalseQuandoUsuarioJaPossuiEndereco() {
         Usuario joao = novoUsuario(1L, "kc-joao");
         EnderecoCreateDTO dto = novoCreateDTO();
-        Endereco endereco = new Endereco();
+        Endereco existente = novoEndereco(1L, joao, true);
 
         when(currentUserService.getUsuarioAutenticado()).thenReturn(joao);
-        when(mapper.toEntity(dto)).thenReturn(endereco);
-        when(repository.findByUsuarioId(1L)).thenReturn(List.of(new Endereco()));
+        when(repository.findByUsuarioId(1L)).thenReturn(List.of(existente));
 
         service.create(dto);
 
-        assertSame(joao, endereco.getUsuario());
-        assertFalse(endereco.getPrincipal());
-        verify(repository).persist(endereco);
+        ArgumentCaptor<Endereco> captor = ArgumentCaptor.forClass(Endereco.class);
+        verify(repository).persist(captor.capture());
+        assertSame(joao, captor.getValue().getUsuario());
+        assertFalse(captor.getValue().getPrincipal());
     }
 
     @Test
     void update_deveAtualizarQuandoForDono() {
         Usuario joao = novoUsuario(1L, "kc-joao");
-        Endereco endereco = novoEndereco(10L, joao);
+        Endereco endereco = novoEndereco(10L, joao, true);
         EnderecoCreateDTO dto = novoCreateDTO();
 
-        when(repository.findById(10L)).thenReturn(endereco);
+        when(repository.findByIdComUsuario(10L)).thenReturn(endereco);
         doNothing().when(currentUserService).assertOwnerOrAdmin(joao);
 
         service.update(10L, dto);
@@ -159,10 +167,11 @@ class EnderecoServiceOwnershipTest {
     @Test
     void update_deveLancarForbiddenSemAlterarQuandoDeOutroUsuario() {
         Usuario maria = novoUsuario(2L, "kc-maria");
-        Endereco endereco = novoEndereco(20L, maria);
-        endereco.setLogradouro("Rua Original");
+        Endereco endereco = new Endereco("Rua Original", "10", null, "Centro", "Palmas", "TO", "77000-000", true);
+        maria.addEndereco(endereco);
+        setId(endereco, 20L);
 
-        when(repository.findById(20L)).thenReturn(endereco);
+        when(repository.findByIdComUsuario(20L)).thenReturn(endereco);
         doThrow(new ForbiddenException()).when(currentUserService).assertOwnerOrAdmin(maria);
 
         assertThrows(ForbiddenException.class, () -> service.update(20L, novoCreateDTO()));
@@ -172,12 +181,10 @@ class EnderecoServiceOwnershipTest {
     @Test
     void definirPrincipal_deveDesmarcarAnteriorEMarcarNovo() {
         Usuario joao = novoUsuario(1L, "kc-joao");
-        Endereco primeiro = novoEndereco(10L, joao);
-        primeiro.setPrincipal(true);
-        Endereco segundo = novoEndereco(11L, joao);
-        segundo.setPrincipal(false);
+        Endereco primeiro = novoEndereco(10L, joao, true);
+        Endereco segundo = novoEndereco(11L, joao, false);
 
-        when(repository.findById(11L)).thenReturn(segundo);
+        when(repository.findByIdComUsuario(11L)).thenReturn(segundo);
         doNothing().when(currentUserService).assertOwnerOrAdmin(joao);
         when(repository.findByUsuarioId(1L)).thenReturn(List.of(primeiro, segundo));
 
@@ -190,12 +197,10 @@ class EnderecoServiceOwnershipTest {
     @Test
     void delete_deveRemoverEReelegerOutroEnderecoComoPrincipal() {
         Usuario joao = novoUsuario(1L, "kc-joao");
-        Endereco primeiro = novoEndereco(10L, joao);
-        primeiro.setPrincipal(true);
-        Endereco segundo = novoEndereco(11L, joao);
-        segundo.setPrincipal(false);
+        Endereco primeiro = novoEndereco(10L, joao, true);
+        Endereco segundo = novoEndereco(11L, joao, false);
 
-        when(repository.findById(10L)).thenReturn(primeiro);
+        when(repository.findByIdComUsuario(10L)).thenReturn(primeiro);
         doNothing().when(currentUserService).assertOwnerOrAdmin(joao);
         when(repository.findByUsuarioId(1L)).thenReturn(List.of(segundo));
 
@@ -207,13 +212,13 @@ class EnderecoServiceOwnershipTest {
 
     @Test
     void definirPrincipalEDelete_devemLancarNotFoundEForbiddenQuandoAdequado() {
-        when(repository.findById(999L)).thenReturn(null);
+        when(repository.findByIdComUsuario(999L)).thenReturn(null);
         assertThrows(NotFoundException.class, () -> service.definirPrincipal(999L));
         assertThrows(NotFoundException.class, () -> service.delete(999L));
 
         Usuario maria = novoUsuario(2L, "kc-maria");
-        Endereco enderecoMaria = novoEndereco(20L, maria);
-        when(repository.findById(20L)).thenReturn(enderecoMaria);
+        Endereco enderecoMaria = novoEndereco(20L, maria, true);
+        when(repository.findByIdComUsuario(20L)).thenReturn(enderecoMaria);
         doThrow(new ForbiddenException()).when(currentUserService).assertOwnerOrAdmin(maria);
         assertThrows(ForbiddenException.class, () -> service.definirPrincipal(20L));
         assertThrows(ForbiddenException.class, () -> service.delete(20L));
@@ -227,15 +232,15 @@ class EnderecoServiceOwnershipTest {
         return new EnderecoResponseDTO(id, "Rua Nova", "100", "Casa", "Centro", "Palmas", "TO", "77000-000", true, usuarioId);
     }
 
-    private static Endereco novoEndereco(Long id, Usuario usuario) {
-        Endereco endereco = new Endereco();
+    private static Endereco novoEndereco(Long id, Usuario usuario, boolean principal) {
+        Endereco endereco = new Endereco("Rua das Acácias", "10", null, "Centro", "Palmas", "TO", "77000-000", principal);
         usuario.addEndereco(endereco);
         setId(endereco, id);
         return endereco;
     }
 
     private static Usuario novoUsuario(Long id, String keycloakId) {
-        Usuario usuario = new Usuario(keycloakId);
+        Usuario usuario = new Usuario(keycloakId, "Usuário " + id, "user" + id + "@email.com", "111.222.333-0" + id, null);
         setId(usuario, id);
         return usuario;
     }

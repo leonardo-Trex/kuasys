@@ -1,20 +1,24 @@
 package br.unitins.service;
 
 import br.unitins.converter.FuncaoCreditoConverter;
+import br.unitins.dto.common.PageRequest;
 import br.unitins.dto.credito.CreditoCreateDTO;
 import br.unitins.dto.credito.CreditoResponseDTO;
 import br.unitins.dto.quadrinho.QuadrinhoResumoDTO;
 import br.unitins.dto.quadrinista.QuadrinistaResponseDTO;
 import br.unitins.exceptions.ConflictException;
+import br.unitins.exceptions.ValidationException;
 import br.unitins.mapper.CreditoMapper;
 import br.unitins.model.BaseEntity;
 import br.unitins.model.Credito;
 import br.unitins.model.Quadrinho;
 import br.unitins.model.Quadrinista;
 import br.unitins.model.enums.FuncaoCredito;
+import br.unitins.model.enums.GeneroQuadrinho;
 import br.unitins.repository.CreditoRepository;
 import br.unitins.repository.QuadrinhoRepository;
 import br.unitins.repository.QuadrinistaRepository;
+import br.unitins.repository.common.PageResult;
 import jakarta.ws.rs.NotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,6 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -59,15 +65,14 @@ class CreditoServiceTest {
         assertEquals(1L, converter.convertToDatabaseColumn(FuncaoCredito.ROTEIRISTA));
         assertEquals(FuncaoCredito.COLORISTA, converter.convertToEntityAttribute(4L));
         assertNull(converter.convertToDatabaseColumn(null));
-        assertNull(converter.convertToEntityAttribute(999L));
+        assertNull(converter.convertToEntityAttribute(null));
+        assertThrows(ValidationException.class, () -> converter.convertToEntityAttribute(999L));
     }
 
     @Test
     void create_deveAssociarQuadrinhoEQuadrinistaEPersistir() {
-        Quadrinho quadrinho = new Quadrinho();
-        setId(quadrinho, 1L);
-        Quadrinista quadrinista = new Quadrinista();
-        setId(quadrinista, 2L);
+        Quadrinho quadrinho = novoQuadrinho(1L);
+        Quadrinista quadrinista = novoQuadrinista(2L);
 
         CreditoCreateDTO dto = new CreditoCreateDTO(FuncaoCredito.ROTEIRISTA, 1L, 2L);
         CreditoResponseDTO resposta = new CreditoResponseDTO(
@@ -94,8 +99,8 @@ class CreditoServiceTest {
 
     @Test
     void create_deveLancarConflictQuandoCreditoDuplicado() {
-        when(quadrinhoRepository.findById(1L)).thenReturn(new Quadrinho());
-        when(quadrinistaRepository.findById(2L)).thenReturn(new Quadrinista());
+        when(quadrinhoRepository.findById(1L)).thenReturn(novoQuadrinho(1L));
+        when(quadrinistaRepository.findById(2L)).thenReturn(novoQuadrinista(2L));
         when(repository.existsDuplicado(1L, 2L, FuncaoCredito.DESENHISTA)).thenReturn(true);
 
         assertThrows(ConflictException.class,
@@ -109,6 +114,7 @@ class CreditoServiceTest {
         when(quadrinhoRepository.findById(99L)).thenReturn(null);
         assertThrows(NotFoundException.class, () -> service.create(dto));
 
+        when(repository.findByIdComAssociacoes(999L)).thenReturn(null);
         when(repository.findById(999L)).thenReturn(null);
         when(repository.deleteById(999L)).thenReturn(false);
         assertThrows(NotFoundException.class, () -> service.findById(999L));
@@ -118,14 +124,9 @@ class CreditoServiceTest {
 
     @Test
     void updateEConsultas_devemFuncionarCorretamente() {
-        Quadrinho q1 = new Quadrinho();
-        setId(q1, 1L);
-        Quadrinista a1 = new Quadrinista();
-        setId(a1, 2L);
-        Credito credito = new Credito();
-        credito.setFuncao(FuncaoCredito.ROTEIRISTA);
-        credito.setQuadrinho(q1);
-        credito.setQuadrinista(a1);
+        Quadrinho q1 = novoQuadrinho(1L);
+        Quadrinista a1 = novoQuadrinista(2L);
+        Credito credito = new Credito(FuncaoCredito.ROTEIRISTA, q1, a1);
 
         when(repository.findById(5L)).thenReturn(credito);
         when(quadrinhoRepository.findById(1L)).thenReturn(q1);
@@ -135,14 +136,29 @@ class CreditoServiceTest {
         service.update(5L, new CreditoCreateDTO(FuncaoCredito.COLORISTA, 1L, 2L));
         assertEquals(FuncaoCredito.COLORISTA, credito.getFuncao());
 
-        when(repository.findByQuadrinhoId(1L)).thenReturn(List.of(credito));
-        when(repository.findByQuadrinistaId(2L)).thenReturn(List.of(credito));
-        when(repository.findByFuncao(FuncaoCredito.COLORISTA)).thenReturn(List.of(credito));
+        when(repository.buscarPaginado(isNull(), eq(1L), isNull(), any(PageRequest.class)))
+                .thenReturn(new PageResult<>(List.of(credito), 1L));
+        when(repository.buscarPaginado(isNull(), isNull(), eq(2L), any(PageRequest.class)))
+                .thenReturn(new PageResult<>(List.of(credito), 1L));
+        when(repository.buscarPaginado(eq(FuncaoCredito.COLORISTA), isNull(), isNull(), any(PageRequest.class)))
+                .thenReturn(new PageResult<>(List.of(credito), 1L));
         when(mapper.toResponseDTO(List.of(credito))).thenReturn(List.of());
 
-        assertEquals(List.of(), service.findByQuadrinhoId(1L));
-        assertEquals(List.of(), service.findByQuadrinistaId(2L));
-        assertEquals(List.of(), service.findByFuncao(FuncaoCredito.COLORISTA));
+        assertEquals(List.of(), service.findAll(null, 1L, null, 0, 20, null, "asc").items());
+        assertEquals(List.of(), service.findAll(null, null, 2L, 0, 20, null, "asc").items());
+        assertEquals(List.of(), service.findAll(FuncaoCredito.COLORISTA, null, null, 0, 20, null, "asc").items());
+    }
+
+    private static Quadrinho novoQuadrinho(Long id) {
+        Quadrinho q = new Quadrinho("Watchmen", "Clássico", GeneroQuadrinho.ACAO);
+        setId(q, id);
+        return q;
+    }
+
+    private static Quadrinista novoQuadrinista(Long id) {
+        Quadrinista a = new Quadrinista("Alan Moore", "Britânico", LocalDate.of(1953, 11, 18));
+        setId(a, id);
+        return a;
     }
 
     private static void setId(BaseEntity entity, Long id) {

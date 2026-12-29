@@ -1,24 +1,26 @@
 package br.unitins.resource;
 
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.pedido.PedidoCreateDTO;
 import br.unitins.dto.pedido.PedidoResponseDTO;
 import br.unitins.dto.pedido.PedidoStatusUpdateDTO;
+import br.unitins.model.enums.StatusPedido;
 import br.unitins.security.Roles;
 import br.unitins.service.interfaces.PedidoService;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-
-import java.util.List;
 
 @Path("/pedidos")
 @Produces(MediaType.APPLICATION_JSON)
@@ -30,16 +32,33 @@ public class PedidoResource {
 
     @GET
     @RolesAllowed(Roles.ADMIN)
-    public Response buscarTodos() {
-        List<PedidoResponseDTO> pedidos = pedidoService.findAll();
+    public Response buscarTodos(
+            @QueryParam("status") StatusPedido status,
+            @QueryParam("usuarioId") Long usuarioId,
+            @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("20") int size,
+            @QueryParam("sort") String sort,
+            @QueryParam("direction") @DefaultValue("desc") String direction
+    ) {
+        PageResponseDTO<PedidoResponseDTO> pedidos = pedidoService.findAll(
+                status, usuarioId, page, size, sort, direction
+        );
         return Response.ok(pedidos).build();
     }
 
     @GET
     @Path("/me")
     @RolesAllowed({Roles.USER, Roles.ADMIN})
-    public Response buscarMeusPedidos() {
-        List<PedidoResponseDTO> pedidos = pedidoService.findByUsuario();
+    public Response buscarMeusPedidos(
+            @QueryParam("status") StatusPedido status,
+            @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("20") int size,
+            @QueryParam("sort") String sort,
+            @QueryParam("direction") @DefaultValue("desc") String direction
+    ) {
+        PageResponseDTO<PedidoResponseDTO> pedidos = pedidoService.findByUsuario(
+                status, page, size, sort, direction
+        );
         return Response.ok(pedidos).build();
     }
 

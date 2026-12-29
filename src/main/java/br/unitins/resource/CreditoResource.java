@@ -1,5 +1,6 @@
 package br.unitins.resource;
 
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.credito.CreditoCreateDTO;
 import br.unitins.dto.credito.CreditoResponseDTO;
 import br.unitins.model.enums.FuncaoCredito;
@@ -11,17 +12,17 @@ import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
-
-import java.util.List;
 
 @Path("/creditos")
 @Produces(MediaType.APPLICATION_JSON)
@@ -33,9 +34,19 @@ public class CreditoResource {
 
     @GET
     @PermitAll
-    public Response buscarTodos() {
-        List<CreditoResponseDTO> lista = service.findAll();
-        return Response.ok(lista).build();
+    public Response buscarTodos(
+            @QueryParam("funcao") FuncaoCredito funcao,
+            @QueryParam("quadrinhoId") Long quadrinhoId,
+            @QueryParam("quadrinistaId") Long quadrinistaId,
+            @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("20") int size,
+            @QueryParam("sort") String sort,
+            @QueryParam("direction") @DefaultValue("asc") String direction
+    ) {
+        PageResponseDTO<CreditoResponseDTO> pagina = service.findAll(
+                funcao, quadrinhoId, quadrinistaId, page, size, sort, direction
+        );
+        return Response.ok(pagina).build();
     }
 
     @GET
@@ -48,22 +59,40 @@ public class CreditoResource {
     @GET
     @Path("/quadrinho/{quadrinhoId}")
     @PermitAll
-    public Response buscarPeloQuadrinho(@PathParam("quadrinhoId") Long quadrinhoId) {
-        return Response.ok(service.findByQuadrinhoId(quadrinhoId)).build();
+    public Response buscarPeloQuadrinho(
+            @PathParam("quadrinhoId") Long quadrinhoId,
+            @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("20") int size,
+            @QueryParam("sort") String sort,
+            @QueryParam("direction") @DefaultValue("asc") String direction
+    ) {
+        return Response.ok(service.findAll(null, quadrinhoId, null, page, size, sort, direction)).build();
     }
 
     @GET
     @Path("/quadrinista/{quadrinistaId}")
     @PermitAll
-    public Response buscarPeloQuadrinista(@PathParam("quadrinistaId") Long quadrinistaId) {
-        return Response.ok(service.findByQuadrinistaId(quadrinistaId)).build();
+    public Response buscarPeloQuadrinista(
+            @PathParam("quadrinistaId") Long quadrinistaId,
+            @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("20") int size,
+            @QueryParam("sort") String sort,
+            @QueryParam("direction") @DefaultValue("asc") String direction
+    ) {
+        return Response.ok(service.findAll(null, null, quadrinistaId, page, size, sort, direction)).build();
     }
 
     @GET
     @Path("/funcao/{funcao}")
     @PermitAll
-    public Response buscarPelaFuncao(@PathParam("funcao") FuncaoCredito funcao) {
-        return Response.ok(service.findByFuncao(funcao)).build();
+    public Response buscarPelaFuncao(
+            @PathParam("funcao") FuncaoCredito funcao,
+            @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("20") int size,
+            @QueryParam("sort") String sort,
+            @QueryParam("direction") @DefaultValue("asc") String direction
+    ) {
+        return Response.ok(service.findAll(funcao, null, null, page, size, sort, direction)).build();
     }
 
     @POST

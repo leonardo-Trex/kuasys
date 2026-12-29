@@ -1,16 +1,18 @@
 package br.unitins.service;
 
+import br.unitins.dto.common.PageRequest;
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.quadrinho.QuadrinhoCreateDTO;
 import br.unitins.dto.quadrinho.QuadrinhoResponseDTO;
 import br.unitins.mapper.QuadrinhoMapper;
 import br.unitins.model.Quadrinho;
 import br.unitins.model.enums.GeneroQuadrinho;
 import br.unitins.repository.QuadrinhoRepository;
-import io.quarkus.hibernate.orm.panache.PanacheQuery;
+import br.unitins.repository.common.PageResult;
 import jakarta.ws.rs.NotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InOrder;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -20,7 +22,9 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.inOrder;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -37,38 +41,39 @@ class QuadrinhoServiceTest {
     @Mock
     QuadrinhoMapper mapper;
 
-    @Mock
-    PanacheQuery<Quadrinho> query;
-
     @Test
-    void findAll_deveRetornarTodosOsQuadrinhosMapeados() {
+    void findAll_deveRetornarPaginaComQuadrinhosMapeados() {
         Quadrinho primeiroQuadrinho = novoQuadrinho("Watchmen", GeneroQuadrinho.ACAO);
         Quadrinho segundoQuadrinho = novoQuadrinho("Sandman", GeneroQuadrinho.FANTASIA);
         QuadrinhoResponseDTO primeiraResposta = novaResposta("Watchmen", "Ação");
         QuadrinhoResponseDTO segundaResposta = novaResposta("Sandman", "Fantasia");
 
-        when(repository.findAll()).thenReturn(query);
-        when(query.list()).thenReturn(List.of(primeiroQuadrinho, segundoQuadrinho));
+        when(repository.buscarPaginado(isNull(), isNull(), any(PageRequest.class)))
+                .thenReturn(new PageResult<>(List.of(primeiroQuadrinho, segundoQuadrinho), 2L));
         when(mapper.toResponseDTO(primeiroQuadrinho)).thenReturn(primeiraResposta);
         when(mapper.toResponseDTO(segundoQuadrinho)).thenReturn(segundaResposta);
 
-        List<QuadrinhoResponseDTO> resultado = service.findAll();
+        PageResponseDTO<QuadrinhoResponseDTO> resultado = service.findAll(null, null, 0, 20, null, "asc");
 
-        assertEquals(List.of(primeiraResposta, segundaResposta), resultado);
-        verify(repository).findAll();
-        verify(query).list();
+        assertEquals(List.of(primeiraResposta, segundaResposta), resultado.items());
+        assertEquals(0, resultado.page());
+        assertEquals(20, resultado.size());
+        assertEquals(2L, resultado.totalElements());
+        assertEquals(1, resultado.totalPages());
         verify(mapper).toResponseDTO(primeiroQuadrinho);
         verify(mapper).toResponseDTO(segundoQuadrinho);
     }
 
     @Test
-    void findAll_deveRetornarListaVaziaQuandoNaoExistiremQuadrinhos() {
-        when(repository.findAll()).thenReturn(query);
-        when(query.list()).thenReturn(List.of());
+    void findAll_deveRetornarPaginaVaziaQuandoNaoExistiremQuadrinhos() {
+        when(repository.buscarPaginado(isNull(), isNull(), any(PageRequest.class)))
+                .thenReturn(new PageResult<>(List.of(), 0L));
 
-        List<QuadrinhoResponseDTO> resultado = service.findAll();
+        PageResponseDTO<QuadrinhoResponseDTO> resultado = service.findAll(null, null, 0, 20, null, "asc");
 
-        assertEquals(List.of(), resultado);
+        assertEquals(List.of(), resultado.items());
+        assertEquals(0L, resultado.totalElements());
+        assertEquals(0, resultado.totalPages());
         verifyNoMoreInteractions(mapper);
     }
 
@@ -87,40 +92,41 @@ class QuadrinhoServiceTest {
     }
 
     @Test
-    void findByTitulo_deveRetornarOsQuadrinhosEncontradosMapeados() {
+    void findAll_deveFiltrarPorTituloEGenero() {
         Quadrinho quadrinho = novoQuadrinho("Batman: Ano Um", GeneroQuadrinho.ACAO);
         QuadrinhoResponseDTO resposta = novaResposta("Batman: Ano Um", "Ação");
-        when(repository.findByTitulo("batman")).thenReturn(query);
-        when(query.list()).thenReturn(List.of(quadrinho));
+        when(repository.buscarPaginado(eq("batman"), eq(GeneroQuadrinho.ACAO), any(PageRequest.class)))
+                .thenReturn(new PageResult<>(List.of(quadrinho), 1L));
         when(mapper.toResponseDTO(quadrinho)).thenReturn(resposta);
 
-        List<QuadrinhoResponseDTO> resultado = service.findByTitulo("batman");
+        PageResponseDTO<QuadrinhoResponseDTO> resultado = service.findAll("batman", GeneroQuadrinho.ACAO, 0, 10, "titulo", "desc");
 
-        assertEquals(List.of(resposta), resultado);
-        verify(repository).findByTitulo("batman");
-        verify(query).list();
-        verify(mapper).toResponseDTO(quadrinho);
+        assertEquals(List.of(resposta), resultado.items());
+        ArgumentCaptor<PageRequest> captor = ArgumentCaptor.forClass(PageRequest.class);
+        verify(repository).buscarPaginado(eq("batman"), eq(GeneroQuadrinho.ACAO), captor.capture());
+        assertEquals("q.titulo", captor.getValue().jpqlSortExpression());
+        assertEquals("DESC", captor.getValue().direction());
     }
 
     @Test
-    void create_deveMapearPersistirERetornarOQuadrinhoCriado() {
+    void create_deveInstanciarPersistirERetornarOQuadrinhoCriado() {
         QuadrinhoCreateDTO dto = new QuadrinhoCreateDTO(
                 "Akira",
                 "Uma história cyberpunk.",
                 GeneroQuadrinho.FICCAO_CIENTIFICA
         );
-        Quadrinho quadrinho = novoQuadrinho("Akira", GeneroQuadrinho.FICCAO_CIENTIFICA);
         QuadrinhoResponseDTO resposta = novaResposta("Akira", "Ficção Cientifica");
-        when(mapper.toEntity(dto)).thenReturn(quadrinho);
-        when(mapper.toResponseDTO(quadrinho)).thenReturn(resposta);
+        when(mapper.toResponseDTO(any(Quadrinho.class))).thenReturn(resposta);
 
         QuadrinhoResponseDTO resultado = service.create(dto);
 
         assertSame(resposta, resultado);
-        InOrder ordem = inOrder(mapper, repository);
-        ordem.verify(mapper).toEntity(dto);
-        ordem.verify(repository).persist(quadrinho);
-        ordem.verify(mapper).toResponseDTO(quadrinho);
+        ArgumentCaptor<Quadrinho> captor = ArgumentCaptor.forClass(Quadrinho.class);
+        verify(repository).persist(captor.capture());
+        assertEquals("Akira", captor.getValue().getTitulo());
+        assertEquals("Uma história cyberpunk.", captor.getValue().getSinopse());
+        assertEquals(GeneroQuadrinho.FICCAO_CIENTIFICA, captor.getValue().getGenero());
+        verify(mapper).toResponseDTO(captor.getValue());
     }
 
     @Test
@@ -166,11 +172,7 @@ class QuadrinhoServiceTest {
     }
 
     private Quadrinho novoQuadrinho(String titulo, GeneroQuadrinho genero) {
-        Quadrinho quadrinho = new Quadrinho();
-        quadrinho.setTitulo(titulo);
-        quadrinho.setSinopse("Sinopse de " + titulo);
-        quadrinho.setGenero(genero);
-        return quadrinho;
+        return new Quadrinho(titulo, "Sinopse de " + titulo, genero);
     }
 
     private QuadrinhoResponseDTO novaResposta(String titulo, String genero) {

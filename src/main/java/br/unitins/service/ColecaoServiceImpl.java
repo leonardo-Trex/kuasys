@@ -2,12 +2,14 @@ package br.unitins.service;
 
 import br.unitins.dto.colecao.ColecaoCreateDTO;
 import br.unitins.dto.colecao.ColecaoResponseDTO;
-import br.unitins.exceptions.ValidationException;
+import br.unitins.dto.common.PageRequest;
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.mapper.ColecaoMapper;
 import br.unitins.model.Colecao;
 import br.unitins.model.Editora;
 import br.unitins.repository.ColecaoRepository;
 import br.unitins.repository.EditoraRepository;
+import br.unitins.repository.common.PageResult;
 import br.unitins.service.interfaces.ColecaoService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -15,9 +17,18 @@ import jakarta.transaction.Transactional;
 import jakarta.ws.rs.NotFoundException;
 
 import java.util.List;
+import java.util.Map;
 
 @ApplicationScoped
 public class ColecaoServiceImpl implements ColecaoService {
+
+    private static final Map<String, String> SORT_FIELDS = Map.of(
+            "id", "c.id",
+            "nome", "c.nome",
+            "dataInicioPublicacao", "c.dataInicioPublicacao",
+            "dataFimPublicacao", "c.dataFimPublicacao",
+            "dataCadastro", "c.dataCadastro"
+    );
 
     @Inject
     ColecaoRepository repository;
@@ -29,18 +40,27 @@ public class ColecaoServiceImpl implements ColecaoService {
     ColecaoMapper mapper;
 
     @Override
-    public List<ColecaoResponseDTO> findAll() {
-
-        return repository.findAll().list()
-                .stream()
-                .map(c -> mapper.toResponseDTO(c))
+    public PageResponseDTO<ColecaoResponseDTO> findAll(
+            String nome,
+            Long editoraId,
+            Boolean completa,
+            int page,
+            int size,
+            String sort,
+            String direction
+    ) {
+        PageRequest pageRequest = PageRequest.of(page, size, sort, direction, SORT_FIELDS, "nome");
+        PageResult<Colecao> resultado = repository.buscarPaginado(nome, editoraId, completa, pageRequest);
+        List<ColecaoResponseDTO> items = resultado.items().stream()
+                .map(mapper::toResponseDTO)
                 .toList();
+        return PageResponseDTO.of(items, pageRequest.page(), pageRequest.size(), resultado.totalElements());
     }
 
     @Override
     public ColecaoResponseDTO findById(Long id) {
 
-        Colecao c = repository.findById(id);
+        Colecao c = repository.findByIdComAssociacoes(id);
         if (c == null) {
             throw new NotFoundException("Coleção não encontrada.");
         }
@@ -48,22 +68,17 @@ public class ColecaoServiceImpl implements ColecaoService {
     }
 
     @Override
-    public List<ColecaoResponseDTO> findByNome(String nome) {
-
-        return repository.findByNome(nome).list()
-                .stream()
-                .map(c -> mapper.toResponseDTO(c))
-                .toList();
-    }
-
-    @Override
     @Transactional
     public ColecaoResponseDTO create(ColecaoCreateDTO dto) {
-        validarPeriodoPublicacao(dto);
         Editora editora = resolveEditora(dto.editoraId());
 
-        Colecao c = mapper.toEntity(dto);
-        c.setEditora(editora);
+        Colecao c = new Colecao(
+                dto.nome(),
+                dto.descricao(),
+                dto.dataInicioPublicacao(),
+                dto.dataFimPublicacao(),
+                editora
+        );
         repository.persist(c);
         return mapper.toResponseDTO(c);
     }
@@ -75,14 +90,15 @@ public class ColecaoServiceImpl implements ColecaoService {
         if (c == null) {
             throw new NotFoundException("Coleção não encontrada.");
         }
-        validarPeriodoPublicacao(dto);
         Editora editora = resolveEditora(dto.editoraId());
 
-        c.setNome(dto.nome());
-        c.setDescricao(dto.descricao());
-        c.setDataInicioPublicacao(dto.dataInicioPublicacao());
-        c.setDataFimPublicacao(dto.dataFimPublicacao());
-        c.setEditora(editora);
+        c.atualizar(
+                dto.nome(),
+                dto.descricao(),
+                dto.dataInicioPublicacao(),
+                dto.dataFimPublicacao(),
+                editora
+        );
     }
 
     @Override
@@ -91,14 +107,6 @@ public class ColecaoServiceImpl implements ColecaoService {
 
         if (!repository.deleteById(id)) {
             throw new NotFoundException("Coleção não encontrada.");
-        }
-    }
-
-    private void validarPeriodoPublicacao(ColecaoCreateDTO dto) {
-        if (dto.dataFimPublicacao() != null
-                && dto.dataInicioPublicacao() != null
-                && dto.dataFimPublicacao().isBefore(dto.dataInicioPublicacao())) {
-            throw new ValidationException("A data de fim de publicação não pode ser anterior à data de início.");
         }
     }
 

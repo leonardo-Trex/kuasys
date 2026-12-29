@@ -1,6 +1,7 @@
 package br.unitins.model;
 
 import br.unitins.converter.GeneroQuadrinhoConverter;
+import br.unitins.exceptions.ValidationException;
 import br.unitins.model.enums.GeneroQuadrinho;
 import jakarta.persistence.*;
 
@@ -22,37 +23,41 @@ public class Quadrinho extends BaseEntity {
     @Convert(converter = GeneroQuadrinhoConverter.class)
     private GeneroQuadrinho genero;
 
-    @OneToMany(mappedBy = "quadrinho", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "quadrinho", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private final List<Edicao> edicoes = new ArrayList<>();
 
-    @OneToMany(mappedBy = "quadrinho", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "quadrinho", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private final List<Credito> creditos = new ArrayList<>();
 
-    public Quadrinho() {
+    protected Quadrinho() {
+    }
+
+    public Quadrinho(String titulo, String sinopse, GeneroQuadrinho genero) {
+        atualizar(titulo, sinopse, genero);
+    }
+
+    public void atualizar(String titulo, String sinopse, GeneroQuadrinho genero) {
+        if (titulo == null || titulo.isBlank()) {
+            throw new ValidationException("O título do quadrinho é obrigatório.");
+        }
+        if (genero == null) {
+            throw new ValidationException("O gênero do quadrinho é obrigatório.");
+        }
+        this.titulo = titulo;
+        this.sinopse = sinopse;
+        this.genero = genero;
     }
 
     public String getTitulo() {
         return titulo;
     }
 
-    public void setTitulo(String titulo) {
-        this.titulo = titulo;
-    }
-
     public String getSinopse() {
         return sinopse;
     }
 
-    public void setSinopse(String sinopse) {
-        this.sinopse = sinopse;
-    }
-
     public GeneroQuadrinho getGenero() {
         return genero;
-    }
-
-    public void setGenero(GeneroQuadrinho genero) {
-        this.genero = genero;
     }
 
     public List<Edicao> getEdicoes() {
@@ -66,29 +71,28 @@ public class Quadrinho extends BaseEntity {
     public void addEdicao(Edicao e) {
         if (e != null) {
             this.edicoes.add(e);
-            e.setQuadrinho(this);
+            e.atribuirQuadrinho(this);
         }
     }
 
     public void removeEdicao(Edicao e) {
         if (e != null) {
             this.edicoes.remove(e);
-            e.setQuadrinho(null);
+            e.atribuirQuadrinho(null);
         }
     }
 
-    // Dentro de Quadrinho
     public void addCredito(Credito credito) {
         if (credito != null) {
             this.creditos.add(credito);
-            credito.setQuadrinho(this);
+            credito.atribuirQuadrinho(this);
         }
     }
 
     public void removeCredito(Credito credito) {
         if (credito != null) {
             this.creditos.remove(credito);
-            credito.setQuadrinho(null);
+            credito.atribuirQuadrinho(null);
         }
     }
 }

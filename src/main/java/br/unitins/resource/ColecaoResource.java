@@ -2,6 +2,7 @@ package br.unitins.resource;
 
 import br.unitins.dto.colecao.ColecaoCreateDTO;
 import br.unitins.dto.colecao.ColecaoResponseDTO;
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.security.Roles;
 import br.unitins.service.interfaces.ColecaoService;
 import jakarta.annotation.security.PermitAll;
@@ -13,8 +14,6 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
 
-import java.util.List;
-
 @Path("/colecoes")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
@@ -25,17 +24,20 @@ public class ColecaoResource {
 
     @GET
     @PermitAll
-    public Response buscarTodos() {
-
-        List<ColecaoResponseDTO> lista = service.findAll();
-        return Response
-                .ok(lista)
-                .build();
+    public Response buscarTodos(
+            @QueryParam("nome") String nome,
+            @QueryParam("editoraId") Long editoraId,
+            @QueryParam("completa") Boolean completa,
+            @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("20") int size,
+            @QueryParam("sort") String sort,
+            @QueryParam("direction") @DefaultValue("asc") String direction
+    ) {
+        PageResponseDTO<ColecaoResponseDTO> pagina = service.findAll(
+                nome, editoraId, completa, page, size, sort, direction
+        );
+        return Response.ok(pagina).build();
     }
-
-    // public Response buscarPeloNome() {
-
-    // }
 
     @GET
     @Path("/{id}")

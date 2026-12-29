@@ -24,39 +24,54 @@ public abstract class Produto extends BaseEntity {
     @Column(nullable = false)
     private Integer estoque;
 
-    public Produto() {
+    protected Produto() {
+    }
+
+    protected Produto(String nome, String descricao, BigDecimal preco, Integer estoque) {
+        alterarDadosBasicos(nome, descricao);
+        alterarPreco(preco);
+        ajustarEstoque(estoque);
     }
 
     public String getNome() {
         return nome;
     }
 
-    public void setNome(String nome) {
-        this.nome = nome;
-    }
-
     public String getDescricao() {
         return descricao;
-    }
-
-    public void setDescricao(String descricao) {
-        this.descricao = descricao;
     }
 
     public BigDecimal getPreco() {
         return preco;
     }
 
-    public void setPreco(BigDecimal preco) {
-        this.preco = preco;
-    }
-
     public Integer getEstoque() {
         return estoque;
     }
 
-    public void setEstoque(Integer estoque) {
-        this.estoque = estoque;
+    public void alterarDadosBasicos(String nome, String descricao) {
+        if (nome == null || nome.isBlank()) {
+            throw new ValidationException("O nome do produto é obrigatório.");
+        }
+        if (descricao == null || descricao.isBlank()) {
+            throw new ValidationException("A descrição do produto é obrigatória.");
+        }
+        this.nome = nome;
+        this.descricao = descricao;
+    }
+
+    public void alterarPreco(BigDecimal novoPreco) {
+        if (novoPreco == null || novoPreco.signum() <= 0) {
+            throw new ValidationException("O preço do produto deve ser maior que zero.");
+        }
+        this.preco = novoPreco;
+    }
+
+    public void ajustarEstoque(Integer novoEstoque) {
+        if (novoEstoque == null || novoEstoque < 0) {
+            throw new ValidationException("O estoque do produto não pode ser negativo.");
+        }
+        this.estoque = novoEstoque;
     }
 
     public void baixarEstoque(int quantidade) {

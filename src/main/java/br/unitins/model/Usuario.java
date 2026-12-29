@@ -1,5 +1,6 @@
 package br.unitins.model;
 
+import br.unitins.exceptions.ValidationException;
 import br.unitins.model.enums.Perfil;
 import jakarta.persistence.*;
 
@@ -20,30 +21,51 @@ public class Usuario extends BaseEntity {
     @Column(nullable = false, unique = true, length = 100)
     private String email;
 
-    @Column(nullable = false, unique = true, length = 14) // Permite salvar com máscara "000.000.000-00"
+    @Column(nullable = false, unique = true, length = 14)
     private String cpf;
 
     @Column(length = 20)
     private String telefone;
 
-    //    TODO: Entender o fluxo de autenticação para entender o que fazer com esse cara
     @Transient
-//    @Convert(converter = PerfilConverter.class)
     private Perfil perfil;
 
     @Column(nullable = false)
-    private Boolean ativo = true; // Define como ativo por padrão no cadastro
+    private Boolean ativo = true;
 
-    // CascadeType.ALL + orphanRemoval garante que ao remover um endereço da lista, ele seja deletado do BD
     @OneToMany(mappedBy = "usuario", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private final List<Endereco> enderecos = new ArrayList<>();
 
-    public Usuario() {
+    protected Usuario() {
     }
 
-    // Construtor customizado para inicializar o usuário já com o id obrigatório do Keycloak
-    public Usuario(String keycloakId) {
+    public Usuario(String keycloakId, String nome, String email, String cpf, String telefone) {
+        if (keycloakId == null || keycloakId.isBlank()) {
+            throw new ValidationException("O identificador Keycloak do usuário é obrigatório.");
+        }
+        if (nome == null || nome.isBlank()) {
+            throw new ValidationException("O nome do usuário é obrigatório.");
+        }
+        if (email == null || email.isBlank()) {
+            throw new ValidationException("O e-mail do usuário é obrigatório.");
+        }
+        if (cpf == null || cpf.isBlank()) {
+            throw new ValidationException("O CPF do usuário é obrigatório.");
+        }
         this.keycloakId = keycloakId;
+        this.nome = nome;
+        this.email = email;
+        this.cpf = cpf;
+        this.telefone = telefone;
+        this.ativo = true;
+    }
+
+    public void ativar() {
+        this.ativo = true;
+    }
+
+    public void desativar() {
+        this.ativo = false;
     }
 
     public String getKeycloakId() {
@@ -54,32 +76,16 @@ public class Usuario extends BaseEntity {
         return nome;
     }
 
-    public void setNome(String nome) {
-        this.nome = nome;
-    }
-
     public String getEmail() {
         return email;
-    }
-
-    public void setEmail(String email) {
-        this.email = email;
     }
 
     public String getCpf() {
         return cpf;
     }
 
-    public void setCpf(String cpf) {
-        this.cpf = cpf;
-    }
-
     public String getTelefone() {
         return telefone;
-    }
-
-    public void setTelefone(String telefone) {
-        this.telefone = telefone;
     }
 
     public Perfil getPerfil() {
@@ -90,13 +96,9 @@ public class Usuario extends BaseEntity {
         return ativo;
     }
 
-    public void setAtivo(Boolean ativo) {
-        this.ativo = ativo;
-    }
-
     /**
      * Retorna uma visão somente-leitura da lista para evitar modificações externas diretas
-     * força o uso dos métodos helper addEndereco e removeEndereco
+     * e força o uso dos métodos helper addEndereco e removeEndereco.
      */
     public List<Endereco> getEnderecos() {
         return Collections.unmodifiableList(enderecos);
@@ -105,14 +107,14 @@ public class Usuario extends BaseEntity {
     public void addEndereco(Endereco endereco) {
         if (endereco != null) {
             this.enderecos.add(endereco);
-            endereco.updateUsuario(this); // Sincroniza o lado "ManyToOne" do Endereço
+            endereco.updateUsuario(this);
         }
     }
 
     public void removeEndereco(Endereco endereco) {
         if (endereco != null) {
             this.enderecos.remove(endereco);
-            endereco.updateUsuario(null); // Desfaz o vínculo no objeto endereço antes dele ser excluído pelo orphanRemoval
+            endereco.updateUsuario(null);
         }
     }
 }

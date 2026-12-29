@@ -1,11 +1,9 @@
 package br.unitins.mapper;
 
-import br.unitins.dto.colecao.ColecaoCreateDTO;
 import br.unitins.dto.colecao.ColecaoResponseDTO;
 import br.unitins.dto.colecao.ColecaoResumoDTO;
 import br.unitins.model.Colecao;
 import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
 
 import java.util.List;
@@ -17,16 +15,11 @@ import java.util.List;
         })
 public interface ColecaoMapper {
 
-    //    O service usa o id do dto para buscar os objetos associados!
-    @Mapping(target = "editora", ignore = true)
-    @Mapping(target = "edicoes", ignore = true)
-    public Colecao toEntity(ColecaoCreateDTO dto);
+    ColecaoResponseDTO toResponseDTO(Colecao colecao);
 
-    public ColecaoResponseDTO toResponseDTO(Colecao colecao);
+    List<ColecaoResponseDTO> toResponseDTO(List<Colecao> colecoes);
 
-    public List<ColecaoResponseDTO> toResponseDTO(List<Colecao> colecoes);
+    ColecaoResumoDTO toResumoDTO(Colecao colecao);
 
-    public ColecaoResumoDTO toResumoDTO(Colecao colecao);
-
-    public List<ColecaoResumoDTO> toResumoDTO(List<Colecao> colecoes);
+    List<ColecaoResumoDTO> toResumoDTO(List<Colecao> colecoes);
 }

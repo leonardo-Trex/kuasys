@@ -1,6 +1,7 @@
 package br.unitins.resource;
 
 import br.unitins.exceptions.ConflictException;
+import br.unitins.exceptions.ValidationException;
 import br.unitins.security.Roles;
 import br.unitins.service.interfaces.EdicaoService;
 import br.unitins.service.interfaces.EditoraService;
@@ -165,5 +166,14 @@ class ValidationAndErrorHandlingTest {
                 .body("status", equalTo(409))
                 .body("title", equalTo("Conflict"))
                 .body("detail", equalTo("CPF já cadastrado."));
+
+        when(quadrinhoService.findAll(any(), any(), org.mockito.ArgumentMatchers.eq(-1), org.mockito.ArgumentMatchers.anyInt(), any(), any()))
+                .thenThrow(new ValidationException("O número da página (page) deve ser maior ou igual a zero."));
+
+        given().queryParam("page", -1)
+                .when().get("/quadrinhos")
+                .then()
+                .statusCode(400)
+                .body("status", equalTo(400));
     }
 }

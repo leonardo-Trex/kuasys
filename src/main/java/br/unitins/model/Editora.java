@@ -1,5 +1,6 @@
 package br.unitins.model;
 
+import br.unitins.exceptions.ValidationException;
 import jakarta.persistence.*;
 
 import java.util.ArrayList;
@@ -10,41 +11,51 @@ import java.util.List;
 @Table(name = "tb_editora")
 public class Editora extends BaseEntity {
 
+    @Column(nullable = false)
     private String nome;
+
+    @Column(nullable = false, unique = true, length = 18)
     private String cnpj;
 
     @OneToMany(mappedBy = "editora", cascade = {CascadeType.PERSIST, CascadeType.MERGE}, fetch = FetchType.LAZY)
-    private final List<Colecao> colecoes = new ArrayList<>(); // Essa lista não pode ser alterada! só extendida!
+    private final List<Colecao> colecoes = new ArrayList<>();
 
-    public Editora() {
+    protected Editora() {
+    }
+
+    public Editora(String nome, String cnpj) {
+        atualizar(nome, cnpj);
+    }
+
+    public void atualizar(String nome, String cnpj) {
+        if (nome == null || nome.isBlank()) {
+            throw new ValidationException("O nome da editora é obrigatório.");
+        }
+        if (cnpj == null || cnpj.isBlank()) {
+            throw new ValidationException("O CNPJ da editora é obrigatório.");
+        }
+        this.nome = nome;
+        this.cnpj = cnpj;
     }
 
     public String getNome() {
         return nome;
     }
 
-    public void setNome(String nome) {
-        this.nome = nome;
-    }
-
     public String getCnpj() {
         return cnpj;
     }
 
-    public void setCnpj(String cnpj) {
-        this.cnpj = cnpj;
-    }
-
     public void addColecao(Colecao c) {
         if (c != null) {
-            c.setEditora(this);
+            c.atribuirEditora(this);
             this.colecoes.add(c);
         }
     }
 
     public void removeColecao(Colecao c) {
         if (c != null) {
-            c.setEditora(null);
+            c.atribuirEditora(null);
             this.colecoes.remove(c);
         }
     }

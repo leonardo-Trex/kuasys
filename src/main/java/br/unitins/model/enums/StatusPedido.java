@@ -1,5 +1,7 @@
 package br.unitins.model.enums;
 
+import br.unitins.exceptions.ValidationException;
+
 public enum StatusPedido {
     PENDENTE(1L, "Pendente"),
     AGUARDANDO_PAGAMENTO(2L, "Aguardando Pagamento"),
@@ -24,15 +26,16 @@ public enum StatusPedido {
         return nome;
     }
 
-    //    TODO: melhorar essa verificação de null, retorno deve ser algo do tipo status inválido!
     public static StatusPedido valueOf(Long id) {
-        if (id == null)
+        if (id == null) {
             return null;
-
-        for (StatusPedido tc : values()) {
-            if (tc.getId().equals(id))
-                return tc;
         }
-        return null;
+
+        for (StatusPedido status : values()) {
+            if (status.getId().equals(id)) {
+                return status;
+            }
+        }
+        throw new ValidationException("Código inválido para status de pedido: " + id);
     }
 }

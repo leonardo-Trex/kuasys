@@ -1,7 +1,9 @@
 package br.unitins.resource;
 
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.edicao.EdicaoCreateDTO;
 import br.unitins.dto.edicao.EdicaoResponseDTO;
+import br.unitins.model.enums.TipoCapa;
 import br.unitins.security.Roles;
 import br.unitins.service.interfaces.EdicaoService;
 import jakarta.annotation.security.PermitAll;
@@ -13,7 +15,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
 
-import java.util.List;
+import java.math.BigDecimal;
 
 @Path("/edicoes")
 @Produces(MediaType.APPLICATION_JSON)
@@ -25,12 +27,25 @@ public class EdicaoResource {
 
     @GET
     @PermitAll
-    public Response buscarTodos() {
-
-        List<EdicaoResponseDTO> lista = service.findAll();
-        return Response
-                .ok(lista)
-                .build();
+    public Response buscarTodos(
+            @QueryParam("nome") String nome,
+            @QueryParam("editoraId") Long editoraId,
+            @QueryParam("colecaoId") Long colecaoId,
+            @QueryParam("quadrinhoId") Long quadrinhoId,
+            @QueryParam("tipoCapa") TipoCapa tipoCapa,
+            @QueryParam("disponivel") Boolean disponivel,
+            @QueryParam("precoMin") BigDecimal precoMin,
+            @QueryParam("precoMax") BigDecimal precoMax,
+            @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("20") int size,
+            @QueryParam("sort") String sort,
+            @QueryParam("direction") @DefaultValue("asc") String direction
+    ) {
+        PageResponseDTO<EdicaoResponseDTO> pagina = service.findAll(
+                nome, editoraId, colecaoId, quadrinhoId, tipoCapa, disponivel,
+                precoMin, precoMax, page, size, sort, direction
+        );
+        return Response.ok(pagina).build();
     }
 
     @GET
@@ -46,12 +61,17 @@ public class EdicaoResource {
     @GET
     @Path("/buscar")
     @PermitAll
-    public Response buscarPeloNome(@QueryParam("nome") String nome) {
-
-        return Response
-                .ok()
-                .entity(service.findByNome(nome))
-                .build();
+    public Response buscarPeloNome(
+            @QueryParam("nome") String nome,
+            @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("20") int size,
+            @QueryParam("sort") String sort,
+            @QueryParam("direction") @DefaultValue("asc") String direction
+    ) {
+        PageResponseDTO<EdicaoResponseDTO> pagina = service.findAll(
+                nome, null, null, null, null, null, null, null, page, size, sort, direction
+        );
+        return Response.ok(pagina).build();
     }
 
     @DELETE

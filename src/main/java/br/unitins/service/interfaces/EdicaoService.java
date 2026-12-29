@@ -1,16 +1,30 @@
 package br.unitins.service.interfaces;
 
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.edicao.EdicaoCreateDTO;
 import br.unitins.dto.edicao.EdicaoResponseDTO;
+import br.unitins.model.enums.TipoCapa;
 
-import java.util.List;
+import java.math.BigDecimal;
 
 public interface EdicaoService {
-    List<EdicaoResponseDTO> findAll();
+
+    PageResponseDTO<EdicaoResponseDTO> findAll(
+            String nome,
+            Long editoraId,
+            Long colecaoId,
+            Long quadrinhoId,
+            TipoCapa tipoCapa,
+            Boolean disponivel,
+            BigDecimal precoMin,
+            BigDecimal precoMax,
+            int page,
+            int size,
+            String sort,
+            String direction
+    );
 
     EdicaoResponseDTO findById(Long id);
-
-    List<EdicaoResponseDTO> findByNome(String nome);
 
     EdicaoResponseDTO create(EdicaoCreateDTO dto);
 

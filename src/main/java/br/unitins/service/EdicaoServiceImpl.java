@@ -1,5 +1,7 @@
 package br.unitins.service;
 
+import br.unitins.dto.common.PageRequest;
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.edicao.EdicaoCreateDTO;
 import br.unitins.dto.edicao.EdicaoResponseDTO;
 import br.unitins.exceptions.ValidationException;
@@ -13,17 +15,29 @@ import br.unitins.repository.ColecaoRepository;
 import br.unitins.repository.EdicaoRepository;
 import br.unitins.repository.EditoraRepository;
 import br.unitins.repository.QuadrinhoRepository;
+import br.unitins.repository.common.PageResult;
 import br.unitins.service.interfaces.EdicaoService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.NotFoundException;
 
+import java.math.BigDecimal;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 
 @ApplicationScoped
 public class EdicaoServiceImpl implements EdicaoService {
+
+    private static final Map<String, String> SORT_FIELDS = Map.of(
+            "id", "e.id",
+            "nome", "e.nome",
+            "preco", "e.preco",
+            "estoque", "e.estoque",
+            "numero", "e.numero",
+            "dataPublicacao", "e.dataPublicacao",
+            "dataCadastro", "e.dataCadastro"
+    );
 
     @Inject
     EdicaoRepository edicaoRepository;
@@ -41,31 +55,41 @@ public class EdicaoServiceImpl implements EdicaoService {
     EdicaoMapper mapper;
 
     @Override
-    public List<EdicaoResponseDTO> findAll() {
-
-        return edicaoRepository.findAll().list()
-                .stream()
-                .map(c -> mapper.toResponseDTO(c))
+    public PageResponseDTO<EdicaoResponseDTO> findAll(
+            String nome,
+            Long editoraId,
+            Long colecaoId,
+            Long quadrinhoId,
+            TipoCapa tipoCapa,
+            Boolean disponivel,
+            BigDecimal precoMin,
+            BigDecimal precoMax,
+            int page,
+            int size,
+            String sort,
+            String direction
+    ) {
+        if (precoMin != null && precoMax != null && precoMin.compareTo(precoMax) > 0) {
+            throw new ValidationException("O preço mínimo (precoMin) não pode ser maior que o preço máximo (precoMax).");
+        }
+        PageRequest pageRequest = PageRequest.of(page, size, sort, direction, SORT_FIELDS, "nome");
+        PageResult<Edicao> resultado = edicaoRepository.buscarPaginado(
+                nome, editoraId, colecaoId, quadrinhoId, tipoCapa, disponivel, precoMin, precoMax, pageRequest
+        );
+        List<EdicaoResponseDTO> items = resultado.items().stream()
+                .map(mapper::toResponseDTO)
                 .toList();
+        return PageResponseDTO.of(items, pageRequest.page(), pageRequest.size(), resultado.totalElements());
     }
 
     @Override
     public EdicaoResponseDTO findById(Long id) {
 
-        Edicao edicao = edicaoRepository.findById(id);
+        Edicao edicao = edicaoRepository.findByIdComAssociacoes(id);
         if (edicao == null) {
             throw new NotFoundException("Edição não encontrada.");
         }
         return mapper.toResponseDTO(edicao);
-    }
-
-    @Override
-    public List<EdicaoResponseDTO> findByNome(String nome) {
-
-        return edicaoRepository.findByNome(nome).list()
-                .stream()
-                .map(e -> mapper.toResponseDTO(e))
-                .toList();
     }
 
     @Override
@@ -75,13 +99,22 @@ public class EdicaoServiceImpl implements EdicaoService {
         Editora editora = resolveEditora(dto.editoraId());
         Quadrinho quadrinho = resolveQuadrinho(dto.quadrinhoId());
         Colecao colecao = resolveColecaoOpcional(dto.colecaoId());
-        validarConsistenciaEditoraColecao(editora, colecao);
 
-        Edicao edicao = mapper.toEntity(dto);
-        edicao.setTipoCapa(tipoCapa);
-        edicao.setColecao(colecao);
-        edicao.setQuadrinho(quadrinho);
-        edicao.setEditora(editora);
+        Edicao edicao = new Edicao(
+                dto.nome(),
+                dto.descricao(),
+                dto.preco(),
+                dto.estoque(),
+                dto.numero(),
+                dto.dataPublicacao(),
+                dto.isbn(),
+                dto.tiragem(),
+                tipoCapa,
+                dto.dimensoes(),
+                editora,
+                quadrinho,
+                colecao
+        );
 
         edicaoRepository.persist(edicao);
         return mapper.toResponseDTO(edicao);
@@ -99,21 +132,22 @@ public class EdicaoServiceImpl implements EdicaoService {
         Editora editora = resolveEditora(dto.editoraId());
         Quadrinho quadrinho = resolveQuadrinho(dto.quadrinhoId());
         Colecao colecao = resolveColecaoOpcional(dto.colecaoId());
-        validarConsistenciaEditoraColecao(editora, colecao);
 
-        e.setNome(dto.nome());
-        e.setDescricao(dto.descricao());
-        e.setPreco(dto.preco());
-        e.setNumero(dto.numero());
-        e.setDataPublicacao(dto.dataPublicacao());
-        e.setIsbn(dto.isbn());
-        e.setTiragem(dto.tiragem());
-        e.setTipoCapa(tipoCapa);
-        e.setDimensoes(dto.dimensoes());
-        e.setEstoque(dto.estoque());
-        e.setColecao(colecao);
-        e.setEditora(editora);
-        e.setQuadrinho(quadrinho);
+        e.atualizar(
+                dto.nome(),
+                dto.descricao(),
+                dto.preco(),
+                dto.estoque(),
+                dto.numero(),
+                dto.dataPublicacao(),
+                dto.isbn(),
+                dto.tiragem(),
+                tipoCapa,
+                dto.dimensoes(),
+                editora,
+                quadrinho,
+                colecao
+        );
     }
 
     @Override
@@ -126,11 +160,10 @@ public class EdicaoServiceImpl implements EdicaoService {
     }
 
     private TipoCapa resolveTipoCapa(Long tipoCapaId) {
-        TipoCapa tipoCapa = TipoCapa.valueOf(tipoCapaId);
-        if (tipoCapa == null) {
-            throw new ValidationException("Tipo de capa inválido: " + tipoCapaId);
+        if (tipoCapaId == null) {
+            throw new ValidationException("O tipo de capa da edição é obrigatório.");
         }
-        return tipoCapa;
+        return TipoCapa.valueOf(tipoCapaId);
     }
 
     private Editora resolveEditora(Long editoraId) {
@@ -158,15 +191,6 @@ public class EdicaoServiceImpl implements EdicaoService {
             throw new NotFoundException("Coleção não encontrada.");
         }
         return colecao;
-    }
-
-    private void validarConsistenciaEditoraColecao(Editora editora, Colecao colecao) {
-        if (colecao == null) {
-            return;
-        }
-        if (colecao.getEditora() == null || !Objects.equals(colecao.getEditora().getId(), editora.getId())) {
-            throw new ValidationException("A editora da edição deve ser a mesma editora da coleção informada.");
-        }
     }
 
 }

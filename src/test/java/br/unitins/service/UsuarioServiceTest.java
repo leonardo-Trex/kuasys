@@ -41,7 +41,7 @@ class UsuarioServiceTest {
     @Test
     void create_deveCriarNoKeycloakEPersistirLocalmente() {
         UsuarioCreateDTO dto = novoCreateDTO();
-        Usuario usuario = new Usuario("kc-123");
+        Usuario usuario = novoUsuario("kc-123");
         UsuarioResponseDTO resposta = new UsuarioResponseDTO(1L, dto.nome(), dto.email(), true, dto.cpf(), dto.telefone());
 
         when(repository.findByEmail(dto.email())).thenReturn(null);
@@ -60,7 +60,7 @@ class UsuarioServiceTest {
     @Test
     void create_deveExecutarRollbackNoKeycloakQuandoPersistenciaLocalFalhar() {
         UsuarioCreateDTO dto = novoCreateDTO();
-        Usuario usuario = new Usuario("kc-rollback");
+        Usuario usuario = novoUsuario("kc-rollback");
 
         when(repository.findByEmail(dto.email())).thenReturn(null);
         when(repository.findByCpf(dto.cpf())).thenReturn(null);
@@ -75,7 +75,7 @@ class UsuarioServiceTest {
     @Test
     void create_deveLancarConflictQuandoEmailOuCpfJaExistir() {
         UsuarioCreateDTO dto = novoCreateDTO();
-        when(repository.findByEmail(dto.email())).thenReturn(new Usuario("kc-existente"));
+        when(repository.findByEmail(dto.email())).thenReturn(novoUsuario("kc-existente"));
 
         assertThrows(ConflictException.class, () -> service.create(dto));
         verify(keycloakService, never()).cadastrarUsuario(any(), any(), any(Perfil.class));
@@ -83,7 +83,7 @@ class UsuarioServiceTest {
 
     @Test
     void delete_deveDeletarNoBancoENoKeycloak() {
-        Usuario usuario = new Usuario("kc-delete");
+        Usuario usuario = novoUsuario("kc-delete");
         when(repository.findById(5L)).thenReturn(usuario);
 
         service.delete(5L);
@@ -105,5 +105,9 @@ class UsuarioServiceTest {
 
     private static UsuarioCreateDTO novoCreateDTO() {
         return new UsuarioCreateDTO("João Silva", "joao@email.com", "529.982.247-25", "(63) 99999-0000", "SenhaForte123");
+    }
+
+    private static Usuario novoUsuario(String keycloakId) {
+        return new Usuario(keycloakId, "João Silva", "joao@email.com", "529.982.247-25", "(63) 99999-0000");
     }
 }

@@ -1,16 +1,16 @@
 package br.unitins.model;
 
+import br.unitins.exceptions.ValidationException;
 import jakarta.persistence.*;
 
 @Entity
 @Table(name = "tb_endereco")
-// TODO resolver a questão do endereço principal!
 public class Endereco extends BaseEntity {
 
     @Column(nullable = false, length = 150)
     private String logradouro;
 
-    @Column(nullable = false, length = 20) // Aceita "S/N", "Lote 10", etc.
+    @Column(nullable = false, length = 20)
     private String numero;
 
     @Column(length = 100)
@@ -22,84 +22,110 @@ public class Endereco extends BaseEntity {
     @Column(nullable = false, length = 80)
     private String cidade;
 
-    @Column(nullable = false, length = 2) // Garante o padrão de UF (ex: "TO", "SP")
+    @Column(nullable = false, length = 2)
     private String estado;
 
-    @Column(nullable = false, length = 9) // Aceita "77000-000" ou "77000000"
+    @Column(nullable = false, length = 9)
     private String cep;
 
     @Column(name = "is_principal", nullable = false)
     private Boolean principal;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "usuario_id", nullable = false)
     private Usuario usuario;
 
-    public Endereco() {
+    protected Endereco() {
+    }
+
+    public Endereco(
+            String logradouro,
+            String numero,
+            String complemento,
+            String bairro,
+            String cidade,
+            String estado,
+            String cep,
+            boolean principal
+    ) {
+        atualizarDados(logradouro, numero, complemento, bairro, cidade, estado, cep);
+        this.principal = principal;
+    }
+
+    public void atualizarDados(
+            String logradouro,
+            String numero,
+            String complemento,
+            String bairro,
+            String cidade,
+            String estado,
+            String cep
+    ) {
+        if (logradouro == null || logradouro.isBlank()) {
+            throw new ValidationException("O logradouro do endereço é obrigatório.");
+        }
+        if (numero == null || numero.isBlank()) {
+            throw new ValidationException("O número do endereço é obrigatório.");
+        }
+        if (bairro == null || bairro.isBlank()) {
+            throw new ValidationException("O bairro do endereço é obrigatório.");
+        }
+        if (cidade == null || cidade.isBlank()) {
+            throw new ValidationException("A cidade do endereço é obrigatória.");
+        }
+        if (estado == null || estado.isBlank()) {
+            throw new ValidationException("O estado (UF) do endereço é obrigatório.");
+        }
+        if (cep == null || cep.isBlank()) {
+            throw new ValidationException("O CEP do endereço é obrigatório.");
+        }
+        this.logradouro = logradouro;
+        this.numero = numero;
+        this.complemento = complemento;
+        this.bairro = bairro;
+        this.cidade = cidade;
+        this.estado = estado;
+        this.cep = cep;
+    }
+
+    public void marcarComoPrincipal() {
+        this.principal = true;
+    }
+
+    public void desmarcarComoPrincipal() {
+        this.principal = false;
     }
 
     public String getLogradouro() {
         return logradouro;
     }
 
-    public void setLogradouro(String logradouro) {
-        this.logradouro = logradouro;
-    }
-
     public String getNumero() {
         return numero;
-    }
-
-    public void setNumero(String numero) {
-        this.numero = numero;
     }
 
     public String getComplemento() {
         return complemento;
     }
 
-    public void setComplemento(String complemento) {
-        this.complemento = complemento;
-    }
-
     public String getBairro() {
         return bairro;
-    }
-
-    public void setBairro(String bairro) {
-        this.bairro = bairro;
     }
 
     public String getCidade() {
         return cidade;
     }
 
-    public void setCidade(String cidade) {
-        this.cidade = cidade;
-    }
-
     public String getEstado() {
         return estado;
-    }
-
-    public void setEstado(String estado) {
-        this.estado = estado;
     }
 
     public String getCep() {
         return cep;
     }
 
-    public void setCep(String cep) {
-        this.cep = cep;
-    }
-
     public Boolean getPrincipal() {
         return principal;
-    }
-
-    public void setPrincipal(Boolean principal) {
-        this.principal = principal;
     }
 
     public Usuario getUsuario() {

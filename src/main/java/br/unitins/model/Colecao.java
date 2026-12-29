@@ -1,5 +1,6 @@
 package br.unitins.model;
 
+import br.unitins.exceptions.ValidationException;
 import jakarta.persistence.*;
 
 import java.time.LocalDate;
@@ -23,46 +24,69 @@ public class Colecao extends BaseEntity {
     @Column(name = "data_fim_publicacao")
     private LocalDate dataFimPublicacao;
 
-    @OneToMany(mappedBy = "colecao", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "colecao", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private final List<Edicao> edicoes = new ArrayList<>();
 
-    @ManyToOne
-    @JoinColumn(name = "editora_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "editora_id", nullable = false)
     private Editora editora;
 
-    public Colecao() {
+    protected Colecao() {
+    }
+
+    public Colecao(
+            String nome,
+            String descricao,
+            LocalDate dataInicioPublicacao,
+            LocalDate dataFimPublicacao,
+            Editora editora
+    ) {
+        atualizar(nome, descricao, dataInicioPublicacao, dataFimPublicacao, editora);
+    }
+
+    public void atualizar(
+            String nome,
+            String descricao,
+            LocalDate dataInicioPublicacao,
+            LocalDate dataFimPublicacao,
+            Editora editora
+    ) {
+        if (nome == null || nome.isBlank()) {
+            throw new ValidationException("O nome da coleção é obrigatório.");
+        }
+        if (descricao == null || descricao.isBlank()) {
+            throw new ValidationException("A descrição da coleção é obrigatória.");
+        }
+        if (dataInicioPublicacao == null) {
+            throw new ValidationException("A data de início de publicação é obrigatória.");
+        }
+        if (dataFimPublicacao != null && dataFimPublicacao.isBefore(dataInicioPublicacao)) {
+            throw new ValidationException("A data de fim de publicação não pode ser anterior à data de início.");
+        }
+        if (editora == null) {
+            throw new ValidationException("A editora da coleção é obrigatória.");
+        }
+        this.nome = nome;
+        this.descricao = descricao;
+        this.dataInicioPublicacao = dataInicioPublicacao;
+        this.dataFimPublicacao = dataFimPublicacao;
+        this.editora = editora;
     }
 
     public String getNome() {
         return nome;
     }
 
-    public void setNome(String nome) {
-        this.nome = nome;
-    }
-
     public String getDescricao() {
         return descricao;
-    }
-
-    public void setDescricao(String descricao) {
-        this.descricao = descricao;
     }
 
     public LocalDate getDataInicioPublicacao() {
         return dataInicioPublicacao;
     }
 
-    public void setDataInicioPublicacao(LocalDate dataInicioPublicacao) {
-        this.dataInicioPublicacao = dataInicioPublicacao;
-    }
-
     public LocalDate getDataFimPublicacao() {
         return dataFimPublicacao;
-    }
-
-    public void setDataFimPublicacao(LocalDate dataFimPublicacao) {
-        this.dataFimPublicacao = dataFimPublicacao;
     }
 
     public boolean isCompleta() {
@@ -73,7 +97,7 @@ public class Colecao extends BaseEntity {
         return editora;
     }
 
-    public void setEditora(Editora editora) {
+    void atribuirEditora(Editora editora) {
         this.editora = editora;
     }
 
@@ -83,14 +107,14 @@ public class Colecao extends BaseEntity {
 
     public void addEdicao(Edicao e) {
         if (e != null) {
-            e.setColecao(this);
+            e.atribuirColecao(this);
             this.edicoes.add(e);
         }
     }
 
     public void removeEdicao(Edicao e) {
         if (e != null) {
-            e.setColecao(null);
+            e.atribuirColecao(null);
             this.edicoes.remove(e);
         }
     }

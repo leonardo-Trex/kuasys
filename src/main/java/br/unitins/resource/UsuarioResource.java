@@ -1,5 +1,6 @@
 package br.unitins.resource;
 
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.usuario.UsuarioCreateDTO;
 import br.unitins.dto.usuario.UsuarioResponseDTO;
 import br.unitins.security.Roles;
@@ -12,8 +13,6 @@ import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
-import java.util.List;
-
 @Path("/usuarios")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
@@ -24,12 +23,18 @@ public class UsuarioResource {
 
     @GET
     @RolesAllowed(Roles.ADMIN)
-    public Response buscarTodos() {
-
-        List<UsuarioResponseDTO> lista = service.findAll();
-        return Response
-                .ok(lista)
-                .build();
+    public Response buscarTodos(
+            @QueryParam("nome") String nome,
+            @QueryParam("ativo") Boolean ativo,
+            @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("20") int size,
+            @QueryParam("sort") String sort,
+            @QueryParam("direction") @DefaultValue("asc") String direction
+    ) {
+        PageResponseDTO<UsuarioResponseDTO> pagina = service.findAll(
+                nome, ativo, page, size, sort, direction
+        );
+        return Response.ok(pagina).build();
     }
 
     @GET
@@ -55,12 +60,17 @@ public class UsuarioResource {
     @GET
     @Path("/nome/{nome}")
     @RolesAllowed(Roles.ADMIN)
-    public Response buscarPorNome(@PathParam("nome") String nome) {
-
-        List<UsuarioResponseDTO> lista = service.findByNome(nome);
-        return Response
-                .ok(lista)
-                .build();
+    public Response buscarPorNome(
+            @PathParam("nome") String nome,
+            @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("20") int size,
+            @QueryParam("sort") String sort,
+            @QueryParam("direction") @DefaultValue("asc") String direction
+    ) {
+        PageResponseDTO<UsuarioResponseDTO> pagina = service.findAll(
+                nome, null, page, size, sort, direction
+        );
+        return Response.ok(pagina).build();
     }
 
     @GET
@@ -82,16 +92,6 @@ public class UsuarioResource {
                 .entity(criado)
                 .build();
     }
-
-//    @PUT
-//    @Path("/{id}")
-//    @RolesAllowed({Roles.USER, Roles.ADMIN})
-//    Validação aqui também
-//    Esse aqui precisa ficar um pouco de lado por enquanto
-//    public Response alterar(@PathParam("id") Long id, UsuarioCreateDTO dto) {
-//        service.update(id, UsuarioMapper.toEntity(dto));
-//        return Response.ok().build();
-//    }
 
     @DELETE
     @Path("/{id}")

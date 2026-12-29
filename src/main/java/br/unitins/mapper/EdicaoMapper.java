@@ -1,11 +1,9 @@
 package br.unitins.mapper;
 
-import br.unitins.dto.edicao.EdicaoCreateDTO;
 import br.unitins.dto.edicao.EdicaoResponseDTO;
 import br.unitins.dto.edicao.EdicaoResumoDTO;
 import br.unitins.model.Edicao;
 import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
 
 import java.util.List;
@@ -17,18 +15,11 @@ import java.util.List;
 )
 public interface EdicaoMapper {
 
-    //  O service lida com as associações!
-    @Mapping(target = "colecao", ignore = true)
-    @Mapping(target = "editora", ignore = true)
-    @Mapping(target = "quadrinho", ignore = true)
-    @Mapping(target = "tipoCapa", source = "tipoCapaId")
-    public Edicao toEntity(EdicaoCreateDTO dto);
+    EdicaoResponseDTO toResponseDTO(Edicao edicao);
 
-    public EdicaoResponseDTO toResponseDTO(Edicao edicao);
+    List<EdicaoResponseDTO> toResponseDTO(List<Edicao> edicoes);
 
-    public List<EdicaoResponseDTO> toResponseDTO(List<Edicao> edicoes);
+    EdicaoResumoDTO toResumoDTO(Edicao edicao);
 
-    public EdicaoResumoDTO toResumoDTO(Edicao edicao);
-
-    public List<EdicaoResumoDTO> toResumoDTO(List<Edicao> edicao);
+    List<EdicaoResumoDTO> toResumoDTO(List<Edicao> edicao);
 }

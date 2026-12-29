@@ -1,5 +1,6 @@
 package br.unitins.model;
 
+import br.unitins.exceptions.ValidationException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -19,30 +20,37 @@ public class Quadrinista extends BaseEntity {
     @Column(name = "data_nascimento", nullable = false)
     private LocalDate dataNascimento;
 
-    public Quadrinista() {
+    protected Quadrinista() {
+    }
+
+    public Quadrinista(String nome, String nacionalidade, LocalDate dataNascimento) {
+        atualizar(nome, nacionalidade, dataNascimento);
+    }
+
+    public void atualizar(String nome, String nacionalidade, LocalDate dataNascimento) {
+        if (nome == null || nome.isBlank()) {
+            throw new ValidationException("O nome do quadrinista é obrigatório.");
+        }
+        if (nacionalidade == null || nacionalidade.isBlank()) {
+            throw new ValidationException("A nacionalidade do quadrinista é obrigatória.");
+        }
+        if (dataNascimento == null) {
+            throw new ValidationException("A data de nascimento do quadrinista é obrigatória.");
+        }
+        this.nome = nome;
+        this.nacionalidade = nacionalidade;
+        this.dataNascimento = dataNascimento;
     }
 
     public String getNome() {
         return nome;
     }
 
-    public void setNome(String nome) {
-        this.nome = nome;
-    }
-
     public String getNacionalidade() {
         return nacionalidade;
     }
 
-    public void setNacionalidade(String nacionalidade) {
-        this.nacionalidade = nacionalidade;
-    }
-
     public LocalDate getDataNascimento() {
         return dataNascimento;
-    }
-
-    public void setDataNascimento(LocalDate dataNascimento) {
-        this.dataNascimento = dataNascimento;
     }
 }

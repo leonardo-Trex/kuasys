@@ -1,5 +1,7 @@
 package br.unitins.model.enums;
 
+import br.unitins.exceptions.ValidationException;
+
 public enum FuncaoCredito {
     ROTEIRISTA(1L, "Roteirista"),
     DESENHISTA(2L, "Desenhista"),
@@ -34,6 +36,6 @@ public enum FuncaoCredito {
                 return funcao;
             }
         }
-        return null;
+        throw new ValidationException("Código inválido para função de crédito: " + id);
     }
 }

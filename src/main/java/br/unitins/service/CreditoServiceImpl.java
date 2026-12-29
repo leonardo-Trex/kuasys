@@ -1,5 +1,7 @@
 package br.unitins.service;
 
+import br.unitins.dto.common.PageRequest;
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.credito.CreditoCreateDTO;
 import br.unitins.dto.credito.CreditoResponseDTO;
 import br.unitins.exceptions.ConflictException;
@@ -11,17 +13,24 @@ import br.unitins.model.enums.FuncaoCredito;
 import br.unitins.repository.CreditoRepository;
 import br.unitins.repository.QuadrinhoRepository;
 import br.unitins.repository.QuadrinistaRepository;
+import br.unitins.repository.common.PageResult;
 import br.unitins.service.interfaces.CreditoService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.NotFoundException;
 
-import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @ApplicationScoped
 public class CreditoServiceImpl implements CreditoService {
+
+    private static final Map<String, String> SORT_FIELDS = Map.of(
+            "id", "c.id",
+            "funcao", "c.funcao",
+            "dataCadastro", "c.dataCadastro"
+    );
 
     @Inject
     CreditoRepository repository;
@@ -36,32 +45,32 @@ public class CreditoServiceImpl implements CreditoService {
     CreditoMapper mapper;
 
     @Override
-    public List<CreditoResponseDTO> findAll() {
-        return mapper.toResponseDTO(repository.findAll().list());
+    public PageResponseDTO<CreditoResponseDTO> findAll(
+            FuncaoCredito funcao,
+            Long quadrinhoId,
+            Long quadrinistaId,
+            int page,
+            int size,
+            String sort,
+            String direction
+    ) {
+        PageRequest pageRequest = PageRequest.of(page, size, sort, direction, SORT_FIELDS, "id");
+        PageResult<Credito> resultado = repository.buscarPaginado(funcao, quadrinhoId, quadrinistaId, pageRequest);
+        return PageResponseDTO.of(
+                mapper.toResponseDTO(resultado.items()),
+                pageRequest.page(),
+                pageRequest.size(),
+                resultado.totalElements()
+        );
     }
 
     @Override
     public CreditoResponseDTO findById(Long id) {
-        Credito credito = repository.findById(id);
+        Credito credito = repository.findByIdComAssociacoes(id);
         if (credito == null) {
             throw new NotFoundException("Crédito não encontrado.");
         }
         return mapper.toResponseDTO(credito);
-    }
-
-    @Override
-    public List<CreditoResponseDTO> findByFuncao(FuncaoCredito funcao) {
-        return mapper.toResponseDTO(repository.findByFuncao(funcao));
-    }
-
-    @Override
-    public List<CreditoResponseDTO> findByQuadrinhoId(Long quadrinhoId) {
-        return mapper.toResponseDTO(repository.findByQuadrinhoId(quadrinhoId));
-    }
-
-    @Override
-    public List<CreditoResponseDTO> findByQuadrinistaId(Long quadrinistaId) {
-        return mapper.toResponseDTO(repository.findByQuadrinistaId(quadrinistaId));
     }
 
     @Override
@@ -74,9 +83,7 @@ public class CreditoServiceImpl implements CreditoService {
             throw new ConflictException("Este quadrinista já possui crédito com essa função para o quadrinho informado.");
         }
 
-        Credito credito = new Credito();
-        credito.setFuncao(dto.funcao());
-        credito.setQuadrinista(quadrinista);
+        Credito credito = new Credito(dto.funcao(), quadrinho, quadrinista);
         quadrinho.addCredito(credito);
 
         repository.persist(credito);
@@ -104,9 +111,7 @@ public class CreditoServiceImpl implements CreditoService {
             throw new ConflictException("Este quadrinista já possui crédito com essa função para o quadrinho informado.");
         }
 
-        credito.setFuncao(dto.funcao());
-        credito.setQuadrinho(quadrinho);
-        credito.setQuadrinista(quadrinista);
+        credito.atualizar(dto.funcao(), quadrinho, quadrinista);
     }
 
     @Override

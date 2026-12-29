@@ -1,5 +1,6 @@
 package br.unitins.resource;
 
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.model.enums.Perfil;
 import br.unitins.security.Roles;
 import br.unitins.service.interfaces.CarrinhoService;
@@ -24,8 +25,8 @@ import java.util.List;
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 @QuarkusTest
@@ -115,24 +116,19 @@ class EndpointSecurityTest {
 
     @BeforeEach
     void setupMocks() {
-        when(quadrinhoService.findAll()).thenReturn(List.of());
-        when(edicaoService.findAll()).thenReturn(List.of());
-        when(edicaoService.findByNome(anyString())).thenReturn(List.of());
-        when(editoraService.findAll()).thenReturn(List.of());
-        when(colecaoService.findAll()).thenReturn(List.of());
-        when(quadrinistaService.findAll()).thenReturn(List.of());
-        when(creditoService.findAll()).thenReturn(List.of());
-        when(creditoService.findByQuadrinhoId(anyLong())).thenReturn(List.of());
-        when(creditoService.findByQuadrinistaId(anyLong())).thenReturn(List.of());
-        when(creditoService.findByFuncao(any())).thenReturn(List.of());
+        when(quadrinhoService.findAll(any(), any(), anyInt(), anyInt(), any(), any())).thenReturn(PageResponseDTO.empty(0, 20));
+        when(edicaoService.findAll(any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(), any(), any())).thenReturn(PageResponseDTO.empty(0, 20));
+        when(editoraService.findAll(any(), anyInt(), anyInt(), any(), any())).thenReturn(PageResponseDTO.empty(0, 20));
+        when(colecaoService.findAll(any(), any(), any(), anyInt(), anyInt(), any(), any())).thenReturn(PageResponseDTO.empty(0, 20));
+        when(quadrinistaService.findAll(any(), any(), anyInt(), anyInt(), any(), any())).thenReturn(PageResponseDTO.empty(0, 20));
+        when(creditoService.findAll(any(), any(), any(), anyInt(), anyInt(), any(), any())).thenReturn(PageResponseDTO.empty(0, 20));
         when(creditoService.create(any())).thenReturn(null);
-        when(usuarioService.findAll()).thenReturn(List.of());
-        when(usuarioService.findByNome(anyString())).thenReturn(List.of());
-        when(enderecoService.findAll()).thenReturn(List.of());
-        when(enderecoService.findByUsuarioId(anyLong())).thenReturn(List.of());
-        when(enderecoService.findByUsuarioAutenticado()).thenReturn(List.of());
-        when(pedidoService.findAll()).thenReturn(List.of());
-        when(pedidoService.findByUsuario()).thenReturn(List.of());
+        when(usuarioService.findAll(any(), any(), anyInt(), anyInt(), any(), any())).thenReturn(PageResponseDTO.empty(0, 20));
+        when(enderecoService.findAll(any(), any(), any(), anyInt(), anyInt(), any(), any())).thenReturn(PageResponseDTO.empty(0, 20));
+        when(enderecoService.findByUsuarioId(anyLong(), anyInt(), anyInt(), any(), any())).thenReturn(PageResponseDTO.empty(0, 20));
+        when(enderecoService.findByUsuarioAutenticado(anyInt(), anyInt(), any(), any())).thenReturn(PageResponseDTO.empty(0, 20));
+        when(pedidoService.findAll(any(), any(), anyInt(), anyInt(), any(), any())).thenReturn(PageResponseDTO.empty(0, 20));
+        when(pedidoService.findByUsuario(any(), anyInt(), anyInt(), any(), any())).thenReturn(PageResponseDTO.empty(0, 20));
         when(quadrinhoService.create(any())).thenReturn(null);
         when(edicaoService.create(any())).thenReturn(null);
         when(editoraService.create(any())).thenReturn(null);

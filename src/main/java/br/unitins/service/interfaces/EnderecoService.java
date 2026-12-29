@@ -1,19 +1,37 @@
 package br.unitins.service.interfaces;
 
+import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.endereco.EnderecoCreateDTO;
 import br.unitins.dto.endereco.EnderecoResponseDTO;
 
-import java.util.List;
-
 public interface EnderecoService {
 
-    List<EnderecoResponseDTO> findAll();
+    PageResponseDTO<EnderecoResponseDTO> findAll(
+            Long usuarioId,
+            String cidade,
+            String estado,
+            int page,
+            int size,
+            String sort,
+            String direction
+    );
 
     EnderecoResponseDTO findById(Long id);
 
-    List<EnderecoResponseDTO> findByUsuarioId(Long id);
+    PageResponseDTO<EnderecoResponseDTO> findByUsuarioId(
+            Long id,
+            int page,
+            int size,
+            String sort,
+            String direction
+    );
 
-    List<EnderecoResponseDTO> findByUsuarioAutenticado();
+    PageResponseDTO<EnderecoResponseDTO> findByUsuarioAutenticado(
+            int page,
+            int size,
+            String sort,
+            String direction
+    );
 
     EnderecoResponseDTO create(EnderecoCreateDTO dto);
 
