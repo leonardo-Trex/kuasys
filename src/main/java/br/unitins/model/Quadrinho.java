@@ -3,9 +3,6 @@ package br.unitins.model;
 import br.unitins.converter.GeneroQuadrinhoConverter;
 import br.unitins.model.enums.GeneroQuadrinho;
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,20 +10,15 @@ import java.util.List;
 
 @Entity
 @Table(name = "tb_quadrinho")
-@Getter
-@NoArgsConstructor
 public class Quadrinho extends BaseEntity {
 
     @Column(nullable = false)
-    @Setter
     private String titulo;
 
     @Column(length = 1000)
-    @Setter
     private String sinopse;
 
     @Column(name = "codigo_genero", nullable = false)
-    @Setter
     @Convert(converter = GeneroQuadrinhoConverter.class)
     private GeneroQuadrinho genero;
 
@@ -35,6 +27,33 @@ public class Quadrinho extends BaseEntity {
 
     @OneToMany(mappedBy = "quadrinho", cascade = CascadeType.ALL, orphanRemoval = true)
     private final List<Credito> creditos = new ArrayList<>();
+
+    public Quadrinho() {
+    }
+
+    public String getTitulo() {
+        return titulo;
+    }
+
+    public void setTitulo(String titulo) {
+        this.titulo = titulo;
+    }
+
+    public String getSinopse() {
+        return sinopse;
+    }
+
+    public void setSinopse(String sinopse) {
+        this.sinopse = sinopse;
+    }
+
+    public GeneroQuadrinho getGenero() {
+        return genero;
+    }
+
+    public void setGenero(GeneroQuadrinho genero) {
+        this.genero = genero;
+    }
 
     public List<Edicao> getEdicoes() {
         return Collections.unmodifiableList(edicoes);

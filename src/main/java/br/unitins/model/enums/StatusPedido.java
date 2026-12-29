@@ -1,9 +1,5 @@
 package br.unitins.model.enums;
 
-import lombok.Getter;
-
-
-@Getter
 public enum StatusPedido {
     PENDENTE(1L, "Pendente"),
     AGUARDANDO_PAGAMENTO(2L, "Aguardando Pagamento"),
@@ -18,6 +14,14 @@ public enum StatusPedido {
     private StatusPedido(Long id, String nome) {
         this.id = id;
         this.nome = nome;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getNome() {
+        return nome;
     }
 
     //    TODO: melhorar essa verificação de null, retorno deve ser algo do tipo status inválido!

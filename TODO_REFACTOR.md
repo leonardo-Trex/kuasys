@@ -1,6 +1,6 @@
 # Melhorias futuras
 
-[ ] - Migração para remover o lombok
+- [x] - Migração para remover o lombok
 
 ## Domínio
 

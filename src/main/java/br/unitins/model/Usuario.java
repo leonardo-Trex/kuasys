@@ -2,9 +2,6 @@ package br.unitins.model;
 
 import br.unitins.model.enums.Perfil;
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -12,26 +9,20 @@ import java.util.List;
 
 @Entity
 @Table(name = "tb_usuario")
-@Getter
-@NoArgsConstructor
 public class Usuario extends BaseEntity {
 
     @Column(name = "keycloak_id", unique = true, nullable = false, length = 50)
     private String keycloakId;
 
-    @Setter
     @Column(nullable = false, length = 150)
     private String nome;
 
-    @Setter
     @Column(nullable = false, unique = true, length = 100)
     private String email;
 
-    @Setter
     @Column(nullable = false, unique = true, length = 14) // Permite salvar com máscara "000.000.000-00"
     private String cpf;
 
-    @Setter
     @Column(length = 20)
     private String telefone;
 
@@ -40,18 +31,67 @@ public class Usuario extends BaseEntity {
 //    @Convert(converter = PerfilConverter.class)
     private Perfil perfil;
 
-    @Setter
     @Column(nullable = false)
     private Boolean ativo = true; // Define como ativo por padrão no cadastro
 
     // CascadeType.ALL + orphanRemoval garante que ao remover um endereço da lista, ele seja deletado do BD
     @OneToMany(mappedBy = "usuario", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private final List<Endereco> enderecos = new ArrayList<>();
-    
+
+    public Usuario() {
+    }
 
     // Construtor customizado para inicializar o usuário já com o id obrigatório do Keycloak
     public Usuario(String keycloakId) {
         this.keycloakId = keycloakId;
+    }
+
+    public String getKeycloakId() {
+        return keycloakId;
+    }
+
+    public String getNome() {
+        return nome;
+    }
+
+    public void setNome(String nome) {
+        this.nome = nome;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getCpf() {
+        return cpf;
+    }
+
+    public void setCpf(String cpf) {
+        this.cpf = cpf;
+    }
+
+    public String getTelefone() {
+        return telefone;
+    }
+
+    public void setTelefone(String telefone) {
+        this.telefone = telefone;
+    }
+
+    public Perfil getPerfil() {
+        return perfil;
+    }
+
+    public Boolean getAtivo() {
+        return ativo;
+    }
+
+    public void setAtivo(Boolean ativo) {
+        this.ativo = ativo;
     }
 
     /**

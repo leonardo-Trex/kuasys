@@ -1,9 +1,7 @@
 package br.unitins.model.enums;
 
 import br.unitins.security.Roles;
-import lombok.Getter;
 
-@Getter
 public enum Perfil {
     ADMIN(1L, "Admin", Roles.ADMIN),
     USUARIO(2L, "usuario", Roles.USER);
@@ -16,6 +14,18 @@ public enum Perfil {
         this.id = id;
         this.nome = nome;
         this.keycloakRole = keycloakRole;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getNome() {
+        return nome;
+    }
+
+    public String getKeycloakRole() {
+        return keycloakRole;
     }
 
 //    TODO: melhorar essa verificação de null, retorno deve ser algo do tipo status inválido!

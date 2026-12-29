@@ -1,52 +1,110 @@
 package br.unitins.model;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 @Entity
 @Table(name = "tb_endereco")
-@Getter
-@NoArgsConstructor()
 // TODO resolver a questão do endereço principal!
 public class Endereco extends BaseEntity {
 
-    @Setter
     @Column(nullable = false, length = 150)
     private String logradouro;
 
-    @Setter
     @Column(nullable = false, length = 20) // Aceita "S/N", "Lote 10", etc.
     private String numero;
 
-    @Setter
     @Column(length = 100)
     private String complemento;
 
-    @Setter
     @Column(nullable = false, length = 80)
     private String bairro;
 
-    @Setter
     @Column(nullable = false, length = 80)
     private String cidade;
 
-    @Setter
     @Column(nullable = false, length = 2) // Garante o padrão de UF (ex: "TO", "SP")
     private String estado;
 
-    @Setter
     @Column(nullable = false, length = 9) // Aceita "77000-000" ou "77000000"
     private String cep;
 
-    @Setter
     @Column(name = "is_principal", nullable = false)
     private Boolean principal;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "usuario_id", nullable = false)
     private Usuario usuario;
+
+    public Endereco() {
+    }
+
+    public String getLogradouro() {
+        return logradouro;
+    }
+
+    public void setLogradouro(String logradouro) {
+        this.logradouro = logradouro;
+    }
+
+    public String getNumero() {
+        return numero;
+    }
+
+    public void setNumero(String numero) {
+        this.numero = numero;
+    }
+
+    public String getComplemento() {
+        return complemento;
+    }
+
+    public void setComplemento(String complemento) {
+        this.complemento = complemento;
+    }
+
+    public String getBairro() {
+        return bairro;
+    }
+
+    public void setBairro(String bairro) {
+        this.bairro = bairro;
+    }
+
+    public String getCidade() {
+        return cidade;
+    }
+
+    public void setCidade(String cidade) {
+        this.cidade = cidade;
+    }
+
+    public String getEstado() {
+        return estado;
+    }
+
+    public void setEstado(String estado) {
+        this.estado = estado;
+    }
+
+    public String getCep() {
+        return cep;
+    }
+
+    public void setCep(String cep) {
+        this.cep = cep;
+    }
+
+    public Boolean getPrincipal() {
+        return principal;
+    }
+
+    public void setPrincipal(Boolean principal) {
+        this.principal = principal;
+    }
+
+    public Usuario getUsuario() {
+        return usuario;
+    }
 
     /**
      * Mantém o lado proprietário do relacionamento sincronizado com os métodos

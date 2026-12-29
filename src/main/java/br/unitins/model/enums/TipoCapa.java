@@ -1,8 +1,5 @@
 package br.unitins.model.enums;
 
-import lombok.Getter;
-
-@Getter
 public enum TipoCapa {
     BROCHURA(1L, "Brochura"),
     CAPA_DURA(2L, "Capa Dura"),
@@ -15,6 +12,14 @@ public enum TipoCapa {
     private TipoCapa(Long id, String nome) {
         this.id = id;
         this.nome = nome;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getNome() {
+        return nome;
     }
 
 //    TODO: melhorar essa verificação de null, retorno deve ser algo do tipo status inválido!

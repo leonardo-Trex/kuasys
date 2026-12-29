@@ -3,9 +3,6 @@ package br.unitins.model;
 import br.unitins.converter.StatusPedidoConverter;
 import br.unitins.model.enums.StatusPedido;
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -15,8 +12,6 @@ import java.util.List;
 
 @Entity
 @Table(name = "tb_pedido")
-@Getter
-@NoArgsConstructor
 public class Pedido extends BaseEntity {
 
     @ManyToOne
@@ -32,19 +27,48 @@ public class Pedido extends BaseEntity {
     private LocalDateTime dataPedido = LocalDateTime.now();
 
     @Column(name = "status_pedido", nullable = false, length = 50)
-    @Setter
     @Convert(converter = StatusPedidoConverter.class)
     private StatusPedido statusPedido = StatusPedido.PENDENTE;
 
     @Column(name = "valor_total", precision = 19, scale = 2, nullable = false)
-    @Setter
     private BigDecimal valorTotal;
 
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<ItemPedido> itens = new ArrayList<>();
 
+    public Pedido() {
+    }
+
     public Pedido(Usuario u) {
         this.usuario = u;
+    }
+
+    public Usuario getUsuario() {
+        return usuario;
+    }
+
+    public String getTokenSessao() {
+        return tokenSessao;
+    }
+
+    public LocalDateTime getDataPedido() {
+        return dataPedido;
+    }
+
+    public StatusPedido getStatusPedido() {
+        return statusPedido;
+    }
+
+    public void setStatusPedido(StatusPedido statusPedido) {
+        this.statusPedido = statusPedido;
+    }
+
+    public BigDecimal getValorTotal() {
+        return valorTotal;
+    }
+
+    public void setValorTotal(BigDecimal valorTotal) {
+        this.valorTotal = valorTotal;
     }
 
     public void addItem(ItemPedido item) {
