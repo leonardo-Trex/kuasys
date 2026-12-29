@@ -2,7 +2,10 @@ package br.unitins.resource;
 
 import br.unitins.dto.quadrinho.QuadrinhoCreateDTO;
 import br.unitins.dto.quadrinho.QuadrinhoResponseDTO;
+import br.unitins.security.Roles;
 import br.unitins.service.interfaces.QuadrinhoService;
+import jakarta.annotation.security.PermitAll;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
@@ -15,13 +18,13 @@ import java.util.List;
 @Path("/quadrinhos")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-//@Authenticated
 public class QuadrinhoResource {
 
     @Inject
     QuadrinhoService service;
 
     @GET
+    @PermitAll
     public Response buscarTodos() {
 
         List<QuadrinhoResponseDTO> lista = service.findAll();
@@ -32,6 +35,7 @@ public class QuadrinhoResource {
 
     @GET
     @Path("/{id}")
+    @PermitAll
     public Response buscarPeloId(@PathParam("id") Long id) {
 
         return Response
@@ -41,7 +45,7 @@ public class QuadrinhoResource {
 
     @DELETE
     @Path("/{id}")
-//    @RolesAllowed("admin")
+    @RolesAllowed(Roles.ADMIN)
     public Response deletar(@PathParam("id") Long id) {
 
         service.delete(id);
@@ -51,7 +55,7 @@ public class QuadrinhoResource {
     }
 
     @POST
-//    @RolesAllowed("admin")
+    @RolesAllowed(Roles.ADMIN)
     public Response incluir(@Valid QuadrinhoCreateDTO dto) {
 
         QuadrinhoResponseDTO q = service.create(dto);
@@ -64,7 +68,7 @@ public class QuadrinhoResource {
 
     @PUT
     @Path("/{id}")
-//    @RolesAllowed("admin")
+    @RolesAllowed(Roles.ADMIN)
     public Response alterar(@PathParam("id") Long id, @Valid QuadrinhoCreateDTO dto) {
         service.update(id, dto);
 

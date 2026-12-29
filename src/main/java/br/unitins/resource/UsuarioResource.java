@@ -2,7 +2,10 @@ package br.unitins.resource;
 
 import br.unitins.dto.usuario.UsuarioCreateDTO;
 import br.unitins.dto.usuario.UsuarioResponseDTO;
+import br.unitins.security.Roles;
 import br.unitins.service.interfaces.UsuarioService;
+import jakarta.annotation.security.PermitAll;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -13,13 +16,13 @@ import java.util.List;
 @Path("/usuarios")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-//@RolesAllowed("admin")
 public class UsuarioResource {
 
     @Inject
     UsuarioService service;
 
     @GET
+    @RolesAllowed(Roles.ADMIN)
     public Response buscarTodos() {
 
         List<UsuarioResponseDTO> lista = service.findAll();
@@ -30,6 +33,7 @@ public class UsuarioResource {
 
     @GET
     @Path("/{id}")
+    @RolesAllowed(Roles.ADMIN)
     public Response buscarPorId(@PathParam("id") Long id) {
 
         return Response
@@ -39,6 +43,7 @@ public class UsuarioResource {
 
     @GET
     @Path("/nome/{nome}")
+    @RolesAllowed(Roles.ADMIN)
     public Response buscarPorNome(@PathParam("nome") String nome) {
 
         List<UsuarioResponseDTO> lista = service.findByNome(nome);
@@ -49,6 +54,7 @@ public class UsuarioResource {
 
     @GET
     @Path("/login/{login}")
+    @RolesAllowed(Roles.ADMIN)
     public Response buscarPorLogin(@PathParam("login") String login) {
 
         return Response.ok(service.findByLogin(login)).build();
@@ -56,6 +62,7 @@ public class UsuarioResource {
 
     @GET
     @Path("/email/{email}")
+    @RolesAllowed(Roles.ADMIN)
     public Response buscarPorEmail(@PathParam("email") String email) {
 
         return Response
@@ -64,6 +71,7 @@ public class UsuarioResource {
     }
 
     @POST
+    @PermitAll
 //    TODO: validação aqui
     public Response incluir(UsuarioCreateDTO dto) {
 
@@ -75,7 +83,7 @@ public class UsuarioResource {
 
 //    @PUT
 //    @Path("/{id}")
-//    @RolesAllowed("usuario") Sem roles ainda
+//    @RolesAllowed({Roles.USER, Roles.ADMIN})
 //    Validação aqui também
 //    Esse aqui precisa ficar um pouco de lado por enquanto
 //    public Response alterar(@PathParam("id") Long id, UsuarioCreateDTO dto) {
@@ -85,6 +93,7 @@ public class UsuarioResource {
 
     @DELETE
     @Path("/{id}")
+    @RolesAllowed(Roles.ADMIN)
     public Response deletar(@PathParam("id") Long id) {
 
         service.delete(id);

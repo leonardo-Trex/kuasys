@@ -12,13 +12,13 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
 
 @jakarta.ws.rs.Path("/imagens")
-@PermitAll
 public class ImagemResource {
 
     private static final Path DIRETORIO_SEGURO = Paths.get(System.getProperty("user.home"), "kuasys", "imagens").toAbsolutePath().normalize();
 
     @GET
     @jakarta.ws.rs.Path("/{nomeArquivo}")
+    @PermitAll
     public Response baixarImagem(@PathParam("nomeArquivo") String nomeArquivo) {
         
         try {

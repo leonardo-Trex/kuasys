@@ -86,7 +86,7 @@ public class KeycloakServiceImpl implements KeycloakService {
 
     @Override
     public String cadastrarUsuario(String email, String senha, Perfil perfil) {
-        String roleName = perfil != null ? perfil.getNome().toLowerCase() : null;
+        String roleName = perfil != null ? perfil.getKeycloakRole() : null;
         return cadastrarUsuario(email, senha, roleName);
     }
 

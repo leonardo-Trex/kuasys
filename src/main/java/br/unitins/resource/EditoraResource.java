@@ -2,7 +2,9 @@ package br.unitins.resource;
 
 import br.unitins.dto.editora.EditoraCreateDTO;
 import br.unitins.dto.editora.EditoraResponseDTO;
+import br.unitins.security.Roles;
 import br.unitins.service.interfaces.EditoraService;
+import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
@@ -22,7 +24,7 @@ public class EditoraResource {
     EditoraService service;
 
     @GET
-    @RolesAllowed("user")
+    @PermitAll
     public Response buscarTodos() {
 
         List<EditoraResponseDTO> lista = service.findAll();
@@ -33,6 +35,7 @@ public class EditoraResource {
 
     @GET
     @Path("/{id}")
+    @PermitAll
     public Response buscarPeloId(@PathParam("id") Long id) {
 
         return Response
@@ -42,7 +45,7 @@ public class EditoraResource {
 
     @DELETE
     @Path("/{id}")
-//    @RolesAllowed("admin")
+    @RolesAllowed(Roles.ADMIN)
     public Response deletar(@PathParam("id") Long id) {
 
         service.delete(id);
@@ -52,7 +55,7 @@ public class EditoraResource {
     }
 
     @POST
-//    @RolesAllowed("admin")
+    @RolesAllowed(Roles.ADMIN)
     public Response incluir(@Valid EditoraCreateDTO dto) {
         EditoraResponseDTO editora = service.create(dto);
 
@@ -64,7 +67,7 @@ public class EditoraResource {
 
     @PUT
     @Path("/{id}")
-//    @RolesAllowed("admin")
+    @RolesAllowed(Roles.ADMIN)
     public Response alterar(@PathParam("id") Long id, @Valid EditoraCreateDTO dto) {
         service.update(id, dto);
 

@@ -2,7 +2,9 @@ package br.unitins.resource;
 
 import br.unitins.dto.endereco.EnderecoCreateDTO;
 import br.unitins.dto.endereco.EnderecoResponseDTO;
+import br.unitins.security.Roles;
 import br.unitins.service.interfaces.EnderecoService;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -27,6 +29,7 @@ public class EnderecoResource {
     EnderecoService service;
 
     @GET
+    @RolesAllowed(Roles.ADMIN)
     public Response buscarTodos() {
         List<EnderecoResponseDTO> enderecos = service.findAll();
 
@@ -37,6 +40,7 @@ public class EnderecoResource {
 
     @GET
     @Path("/{id}")
+    @RolesAllowed({Roles.USER, Roles.ADMIN})
     public Response buscarPeloId(@PathParam("id") Long id) {
         EnderecoResponseDTO endereco = service.findById(id);
 
@@ -47,6 +51,7 @@ public class EnderecoResource {
 
     @GET
     @Path("/usuario/{usuarioId}")
+    @RolesAllowed({Roles.USER, Roles.ADMIN})
     public Response buscarPeloUsuarioId(@PathParam("usuarioId") Long usuarioId) {
         List<EnderecoResponseDTO> enderecos = service.findByUsuarioId(usuarioId);
 
@@ -56,6 +61,7 @@ public class EnderecoResource {
     }
 
     @POST
+    @RolesAllowed({Roles.USER, Roles.ADMIN})
     public Response incluir(@Valid EnderecoCreateDTO dto) {
         EnderecoResponseDTO endereco = service.create(dto);
 
@@ -67,6 +73,7 @@ public class EnderecoResource {
 
     @PUT
     @Path("/{id}")
+    @RolesAllowed({Roles.USER, Roles.ADMIN})
     public Response alterar(@PathParam("id") Long id, @Valid EnderecoCreateDTO dto) {
         service.update(id, dto);
 

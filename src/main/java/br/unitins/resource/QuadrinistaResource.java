@@ -2,7 +2,10 @@ package br.unitins.resource;
 
 import br.unitins.dto.quadrinista.QuadrinistaCreateDTO;
 import br.unitins.dto.quadrinista.QuadrinistaResponseDTO;
+import br.unitins.security.Roles;
 import br.unitins.service.interfaces.QuadrinistaService;
+import jakarta.annotation.security.PermitAll;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -14,13 +17,13 @@ import java.util.List;
 @Path("/quadrinistas")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-//@Authenticated
 public class QuadrinistaResource {
 
     @Inject
     QuadrinistaService service;
 
     @GET
+    @PermitAll
     public Response buscarTodo() {
 
         List<QuadrinistaResponseDTO> lista = service.findAll();
@@ -31,6 +34,7 @@ public class QuadrinistaResource {
 
     @GET
     @Path("/{id}")
+    @PermitAll
     public Response buscarPeloId(@PathParam("id") Long id) {
 
         return Response
@@ -40,7 +44,7 @@ public class QuadrinistaResource {
 
     @DELETE
     @Path("/{id}")
-//    @RolesAllowed("admin")
+    @RolesAllowed(Roles.ADMIN)
     public Response deletar(@PathParam("id") Long id) {
 
         service.delete(id);
@@ -50,7 +54,7 @@ public class QuadrinistaResource {
     }
 
     @POST
-//    @RolesAllowed("admin")
+    @RolesAllowed(Roles.ADMIN)
     public Response incluir(QuadrinistaCreateDTO dto) {
 
         QuadrinistaResponseDTO response = service.create(dto);
@@ -62,7 +66,7 @@ public class QuadrinistaResource {
 
     @PUT
     @Path("/{id}")
-//    @RolesAllowed("admin")
+    @RolesAllowed(Roles.ADMIN)
     public Response alterar(@PathParam("id") Long id, QuadrinistaCreateDTO dto) {
 //        TODO: Consertar esse cara quando o UpdateDTO existir
 //        service.update(id, QuadrinistaMapper.toEntity(dto));

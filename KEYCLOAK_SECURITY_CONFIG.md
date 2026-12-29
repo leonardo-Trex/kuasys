@@ -1,155 +1,101 @@
 # Configuração Keycloak e Segurança com Roles
 
-## Alterações Realizadas
+## Arquitetura de Autorização
 
-### 1. **Anotações de Segurança em Resource Classes**
+O backend **Kuasys** usa **Quarkus 3 (`quarkus-oidc` + `quarkus-security`)** com validação de tokens JWT emitidos pelo Keycloak (`kuasys-realm`) e política **fail-closed** (`quarkus.security.jaxrs.deny-unannotated-endpoints=true`): qualquer endpoint Jakarta REST que não possua anotação explícita de segurança é bloqueado por padrão (`401`/`403`).
 
-Todas as classes de resource foram corrigidas com as seguintes melhorias:
+### 1. Anotações e Imports Corretos (Quarkus 3)
 
-#### Imports Corrigidos
+No Quarkus 3, as anotações padrão de segurança vêm de `jakarta.annotation.security` (e `@Authenticated` de `io.quarkus.security`):
+
 ```java
-// ✅ Correto - Usar Quarkus Security
-import io.quarkus.security.Authenticated;
-import io.quarkus.security.RolesAllowed;
-
-// ❌ Evitar - Jakarta padrão não funciona bem com Keycloak
+import br.unitins.security.Roles;
+import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
+import io.quarkus.security.Authenticated; // quando necessário exigir apenas autenticação sem role específica
 ```
 
-#### Anotação na Classe
-```java
-@Path("/recurso")
-@Produces(MediaType.APPLICATION_JSON)
-@Consumes(MediaType.APPLICATION_JSON)
-@Authenticated  // ← IMPORTANTE: Garante autenticação em toda resource
-public class RecursoResource {
-    // ...
-}
-```
+> **Atenção:** declare `@PermitAll` sempre no **método** (nunca na classe) para que novos endpoints criados sem anotação continuem protegidos pelo `deny-unannotated-endpoints=true`.
 
-#### PathParam nos Endpoints
-```java
-// ✅ Correto
-@GET
-@Path("/{id}")
-public Response buscarPeloId(@PathParam("id") Long id) {
-    // ...
-}
+### 2. Roles Padronizadas no Keycloak
 
-// ❌ Incorreto - Sem PathParam
-@GET
-@Path("/{id}")
-public Response buscarPeloId(Long id) {
-    // ...
-}
-```
+As constantes ficam centralizadas em `br.unitins.security.Roles` e mapeadas em `br.unitins.model.enums.Perfil`:
 
-### 2. **Roles do Keycloak**
+- **`admin`** (`Roles.ADMIN`): gestão administrativa (criação, edição e exclusão de catálogo, gestão de usuários e listagem global de endereços) e acesso às operações de cliente.
+- **`user`** (`Roles.USER`): operações de cliente autenticado (criação de pedidos e gestão de endereços).
 
-Os nomes das roles foram padronizados em **minúsculas**:
-- `@RolesAllowed("admin")` - Para operações administrativas (CREATE, UPDATE, DELETE)
-- GETs geralmente são acessíveis por qualquer usuário autenticado
+### 3. Matriz de Permissões dos Endpoints
 
-**Exemplo:**
-```java
-@DELETE
-@Path("/{id}")
-@RolesAllowed("admin")  // ← Apenas usuários com role 'admin'
-public Response deletar(@PathParam("id") Long id) {
-    service.delete(id);
-    return Response.noContent().build();
-}
-```
+| Resource | Endpoints Públicos (`@PermitAll`) | Endpoints `user` + `admin` (`@RolesAllowed({Roles.USER, Roles.ADMIN})`) | Endpoints Apenas `admin` (`@RolesAllowed(Roles.ADMIN)`) |
+|---|---|---|---|
+| `QuadrinhoResource` (`/quadrinhos`) | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
+| `EdicaoResource` (`/edicoes`) | `GET /`, `GET /{id}`, `GET /buscar` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
+| `EditoraResource` (`/editoras`) | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
+| `ColecaoResource` (`/colecoes`) | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
+| `QuadrinistaResource` (`/quadrinistas`) | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
+| `ImagemResource` (`/imagens`) | `GET /{nomeArquivo}` | — | — |
+| `UsuarioResource` (`/usuarios`) | `POST /` (autocadastro) | — | `GET /`, `GET /{id}`, `GET /nome/{nome}`, `GET /login/{login}`, `GET /email/{email}`, `DELETE /{id}` |
+| `EnderecoResource` (`/enderecos`) | — | `GET /{id}`, `GET /usuario/{usuarioId}`, `POST /`, `PUT /{id}` | `GET /` |
+| `PedidoResource` (`/pedidos`) | — | `POST /` | — |
 
-### 3. **Recursos Modificados**
-
-| Resource | Mudanças |
-|----------|----------|
-| QuadrinhoResource | + `@Authenticated` na classe, + `@PathParam("id")`, roles em minúsculas |
-| EdicaoResource | + `@PathParam("id")`, imports corrigidos, roles em minúsculas |
-| ColecaoResource | + `@PathParam("id")`, imports corrigidos, roles em minúsculas |
-| EditoraResource | + `@PathParam("id")`, imports corrigidos, roles em minúsculas |
-| PessoaResource | + `@PathParam("id")`, imports corrigidos, roles em minúsculas |
-| UsuarioResource | imports corrigidos, roles em minúsculas |
-
-### 4. **Configuração application.properties**
+### 4. Configuração em `application.properties`
 
 ```properties
-# OIDC / Keycloak Configuration
-quarkus.oidc.key.auth-server-url=http://localhost:8080/realms/realm-kuasys
-quarkus.oidc.key.client-id=backend-api
-quarkus.oidc.key.application-type=service
-quarkus.oidc.key.credentials.secret=Ma7ZNjU5uc9nqLolt6vIaoSEEfTHqDAK
+# Autenticação OIDC com Keycloak
+quarkus.oidc.auth-server-url=http://localhost:8080/realms/kuasys-realm
+quarkus.oidc.client-id=kuasys-backend-client
+quarkus.oidc.credentials.secret=${KEYCLOAK_CLIENT_SECRET}
+quarkus.oidc.application-type=service
+%dev.quarkus.oidc.tls.verification=none
 
-# Keycloak Authorization
-quarkus.keycloak.policy-enforcer.enable=true
-quarkus.oidc.token.audience=backend-api
+# Autorização de endpoints (fail-closed)
+quarkus.security.jaxrs.deny-unannotated-endpoints=true
 
-# Role Mapping - Extrai roles do token JWT
-quarkus.oidc.roles.role-claim-path=realm_access.roles
-quarkus.oidc.roles.role-claim-separator=,
+# Administração de usuários no Keycloak
+quarkus.keycloak.admin-client.server-url=http://localhost:8080
+quarkus.keycloak.admin-client.realm=kuasys-realm
+quarkus.keycloak.admin-client.client-id=kuasys-client
+quarkus.keycloak.admin-client.client-secret=${KEYCLOAK_CLIENT_SECRET}
+quarkus.keycloak.admin-client.grant-type=client-credentials
 ```
 
-## Fluxo de Autenticação
+Por padrão, o `quarkus-oidc` extrai as roles do access token a partir de `realm_access.roles` e `resource_access.<client-id>.roles`.
 
-```
-1. Cliente envia requisição com Bearer Token (JWT do Keycloak)
-2. Quarkus valida o token com Keycloak
-3. Token contém as roles do usuário em "realm_access.roles"
-4. @Authenticated verifica se usuário está autenticado
-5. @RolesAllowed("admin") verifica se tem a role requerida
-6. Requisição é processada ou rejeitada com 403 Forbidden
-```
+## Fluxo de Autenticação e Autorização
 
-## Como Adicionar Novas Roles no Keycloak
+1. O cliente envia a requisição com `Authorization: Bearer <JWT>` emitido pelo Keycloak (`kuasys-realm`).
+2. O Quarkus valida assinatura, emissor e expiração do token.
+3. As roles (`admin`, `user`) são extraídas do token JWT.
+4. O Quarkus verifica `@PermitAll` ou `@RolesAllowed(...)` no método chamado.
+5. Requisições sem token para rotas protegidas recebem **`401 Unauthorized`**; usuários autenticados sem a role exigida recebem **`403 Forbidden`**.
 
-1. Acesse o Keycloak Admin Console (http://localhost:8080/)
-2. Vá para Realm → realm-kuasys → Roles
-3. Crie a role (ex: "editor", "viewer")
-4. Atribua a usuários através de "Client Roles" ou "Realm Roles"
-5. Use nos endpoints: `@RolesAllowed("editor")`
+## Como Configurar Roles no Keycloak
+
+1. Acesse o Keycloak Admin Console (`http://localhost:8080/`).
+2. Selecione o realm **`kuasys-realm`**.
+3. Em **Realm roles**, crie as roles `admin` e `user` (em minúsculas).
+4. Atribua a role correspondente a cada usuário em **Users → Role mapping**.
 
 ## Testando com cURL
 
 ```bash
-# Gerar token de um usuário com role 'admin'
-TOKEN=$(curl -X POST http://localhost:8080/realms/realm-kuasys/protocol/openid-connect/token \
+# Obter token de acesso do Keycloak (substitua as variáveis pelos valores do seu ambiente)
+TOKEN=$(curl -s -X POST http://localhost:8080/realms/kuasys-realm/protocol/openid-connect/token \
   -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "client_id=backend-api" \
-  -d "client_secret=Ma7ZNjU5uc9nqLolt6vIaoSEEfTHqDAK" \
-  -d "username=admin_user" \
-  -d "password=password" \
+  -d "client_id=kuasys-backend-client" \
+  -d "client_secret=${KEYCLOAK_CLIENT_SECRET}" \
+  -d "username=usuario@email.com" \
+  -d "password=sua-senha" \
   -d "grant_type=password" | jq -r '.access_token')
 
-# Usar token para acessar endpoint protegido
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/quadrinhos/1
+# Endpoint público (não precisa de token)
+curl http://localhost:8081/quadrinhos
+
+# Endpoint protegido (exige Bearer Token com a role adequada)
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/usuarios
 ```
 
-## Possíveis Erros
+## Próximos Passos Recomendados
 
-| Erro | Causa | Solução |
-|------|-------|---------|
-| 401 Unauthorized | Token inválido ou expirado | Gerar novo token |
-| 403 Forbidden | Usuário não tem a role requerida | Adicionar role ao usuário no Keycloak |
-| "Invalid token" | Token não foi validado | Verificar `auth-server-url` e credentials |
-| Role não encontrada | Importa foi de `jakarta.annotation.security` | Usar `io.quarkus.security.RolesAllowed` |
-
-## Próximos Passos
-
-1. **Testar endpoints** com tokens válidos
-2. **Configurar o Keycloak** com usuários e roles corretos
-3. **Adicionar SecurityContext** se precisar de informações do usuário autenticado:
-
-```java
-@Inject
-SecurityIdentity identity;
-
-// Usar em métodos
-@GET
-@Path("/me")
-public Response getCurrentUser() {
-    String username = identity.getPrincipal().getName();
-    Set<String> roles = identity.getRoles();
-    return Response.ok(new UserInfo(username, roles)).build();
-}
-```
+- **Validação de propriedade (*ownership* / anti-IDOR)**: injetar `SecurityIdentity` / `JsonWebToken` nos serviços de `Pedido` e `Endereco` para extrair o `keycloakId` (`sub`) do token autenticado e impedir que um usuário `user` consulte ou altere recursos pertencentes a outro usuário.
+- **Sincronização no cadastro de usuário**: integrar `UsuarioServiceImpl.create` com `KeycloakService.cadastrarUsuario(..., Perfil.USUARIO)` e adicionar validações Bean Validation no `UsuarioCreateDTO`.

@@ -2,7 +2,10 @@ package br.unitins.resource;
 
 import br.unitins.dto.edicao.EdicaoCreateDTO;
 import br.unitins.dto.edicao.EdicaoResponseDTO;
+import br.unitins.security.Roles;
 import br.unitins.service.interfaces.EdicaoService;
+import jakarta.annotation.security.PermitAll;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
@@ -15,13 +18,13 @@ import java.util.List;
 @Path("/edicoes")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-//@PermitAll
 public class EdicaoResource {
 
     @Inject
     EdicaoService service;
 
     @GET
+    @PermitAll
     public Response buscarTodos() {
 
         List<EdicaoResponseDTO> lista = service.findAll();
@@ -32,6 +35,7 @@ public class EdicaoResource {
 
     @GET
     @Path("/{id}")
+    @PermitAll
     public Response buscarPeloId(@PathParam("id") Long id) {
 
         return Response
@@ -41,6 +45,7 @@ public class EdicaoResource {
 
     @GET
     @Path("/buscar")
+    @PermitAll
     public Response buscarPeloNome(@QueryParam("nome") String nome) {
 
         return Response
@@ -51,7 +56,7 @@ public class EdicaoResource {
 
     @DELETE
     @Path("/{id}")
-//    @RolesAllowed("admin")
+    @RolesAllowed(Roles.ADMIN)
     public Response deletar(@PathParam("id") Long id) {
 
         service.delete(id);
@@ -61,7 +66,7 @@ public class EdicaoResource {
     }
 
     @POST
-//    @RolesAllowed("admin")
+    @RolesAllowed(Roles.ADMIN)
     public Response incluir(@Valid EdicaoCreateDTO dto) {
         EdicaoResponseDTO edicao = service.create(dto);
 
@@ -73,7 +78,7 @@ public class EdicaoResource {
 
     @PUT
     @Path("/{id}")
-//    @RolesAllowed("admin")
+    @RolesAllowed(Roles.ADMIN)
     public Response alterar(@PathParam("id") Long id, @Valid EdicaoCreateDTO dto) {
 
         service.update(id, dto);

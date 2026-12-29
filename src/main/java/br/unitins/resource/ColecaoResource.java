@@ -2,7 +2,9 @@ package br.unitins.resource;
 
 import br.unitins.dto.colecao.ColecaoCreateDTO;
 import br.unitins.dto.colecao.ColecaoResponseDTO;
+import br.unitins.security.Roles;
 import br.unitins.service.interfaces.ColecaoService;
+import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
@@ -22,7 +24,7 @@ public class ColecaoResource {
     ColecaoService service;
 
     @GET
-    @RolesAllowed("user")
+    @PermitAll
     public Response buscarTodos() {
 
         List<ColecaoResponseDTO> lista = service.findAll();
@@ -37,7 +39,7 @@ public class ColecaoResource {
 
     @GET
     @Path("/{id}")
-//    @RolesAllowed("usuario")
+    @PermitAll
     public Response buscarPeloId(@PathParam("id") Long id) {
 
         return Response
@@ -47,7 +49,7 @@ public class ColecaoResource {
 
     @DELETE
     @Path("/{id}")
-//    @RolesAllowed("usuario")
+    @RolesAllowed(Roles.ADMIN)
     public Response deletar(@PathParam("id") Long id) {
 
         service.delete(id);
@@ -57,7 +59,7 @@ public class ColecaoResource {
     }
 
     @POST
-//    @RolesAllowed("usuario")
+    @RolesAllowed(Roles.ADMIN)
     public Response incluir(@Valid ColecaoCreateDTO dto) {
         ColecaoResponseDTO colecao = service.create(dto);
 
@@ -69,7 +71,7 @@ public class ColecaoResource {
 
     @PUT
     @Path("/{id}")
-//    @RolesAllowed("usuario")
+    @RolesAllowed(Roles.ADMIN)
     public Response alterar(@PathParam("id") Long id, @Valid ColecaoCreateDTO dto) {
         service.update(id, dto);
 

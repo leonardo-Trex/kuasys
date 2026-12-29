@@ -2,7 +2,9 @@ package br.unitins.resource;
 
 import br.unitins.dto.pedido.PedidoCreateDTO;
 import br.unitins.dto.pedido.PedidoResponseDTO;
+import br.unitins.security.Roles;
 import br.unitins.service.interfaces.PedidoService;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -29,6 +31,7 @@ public class PedidoResource {
 //        return Response.status(Response.Status.CREATED).build();
 //    }
     @POST
+    @RolesAllowed({Roles.USER, Roles.ADMIN})
     public Response criarPedido(PedidoCreateDTO dto) {
 
         PedidoResponseDTO responseDTO = pedidoService.createPedido(dto);
