@@ -1,5 +1,7 @@
 # Configuração Keycloak e Segurança com Roles
 
+> **Nota**: para a visão completa da postura de segurança e auditoria de vulnerabilidades remanescentes, consulte [`docs/seguranca.md`](../docs/seguranca.md).
+
 ## Arquitetura de Autorização
 
 O backend **Kuasys** usa **Quarkus 3 (`quarkus-oidc` + `quarkus-security`)** com validação de tokens JWT emitidos pelo Keycloak (`kuasys-realm`) e política **fail-closed** (`quarkus.security.jaxrs.deny-unannotated-endpoints=true`): qualquer endpoint Jakarta REST que não possua anotação explícita de segurança é bloqueado por padrão (`401`/`403`).
@@ -21,8 +23,8 @@ import io.quarkus.security.Authenticated; // quando necessário exigir apenas au
 
 As constantes ficam centralizadas em `br.unitins.security.Roles` e mapeadas em `br.unitins.model.enums.Perfil`:
 
-- **`admin`** (`Roles.ADMIN`): gestão administrativa (criação, edição e exclusão de catálogo, gestão de usuários e listagem global de endereços) e acesso às operações de cliente.
-- **`user`** (`Roles.USER`): operações de cliente autenticado (criação de pedidos e gestão de endereços).
+- **`admin`** (`Roles.ADMIN`): gestão administrativa (criação, edição e exclusão de catálogo, gestão de usuários e listagem global de endereços/pedidos) e acesso às operações de cliente.
+- **`user`** (`Roles.USER`): operações de cliente autenticado (consulta do próprio perfil, criação/consulta de pedidos e gestão de endereços próprios).
 
 ### 3. Matriz de Permissões dos Endpoints
 
@@ -102,7 +104,3 @@ Além do controle por roles (`@RolesAllowed`), o serviço `br.unitins.security.C
 - **Criação derivada do token**: `POST /pedidos` e `POST /enderecos` não aceitam `usuarioId` no payload — o registro é sempre vinculado ao usuário autenticado via `UsuarioRepository.findByKeycloakId(sub)`.
 - **Rotas `/me`**: `GET /usuarios/me`, `GET /enderecos/me` e `GET /pedidos/me` retornam exclusivamente os dados do usuário autenticado.
 - **Proteção de operações por ID**: em `GET /enderecos/{id}`, `PUT /enderecos/{id}`, `GET /enderecos/usuario/{usuarioId}` e `GET /pedidos/{id}`, usuários com role `user` recebem **`403 Forbidden`** ao tentar acessar ou modificar recursos pertencentes a outro usuário; usuários com role `admin` mantêm acesso administrativo.
-
-## Próximos Passos Recomendados
-
-- **Sincronização no cadastro de usuário**: integrar `UsuarioServiceImpl.create` com `KeycloakService.cadastrarUsuario(..., Perfil.USUARIO)` e adicionar validações Bean Validation no `UsuarioCreateDTO`.
