@@ -18,4 +18,8 @@ public interface EnderecoService {
     EnderecoResponseDTO create(EnderecoCreateDTO dto);
 
     void update(Long id, EnderecoCreateDTO dto);
+
+    void definirPrincipal(Long id);
+
+    void delete(Long id);
 }

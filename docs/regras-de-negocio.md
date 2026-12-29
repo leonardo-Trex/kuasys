@@ -150,8 +150,8 @@ erDiagram
 | Código | Status | Regra |
 |---|---|---|
 | **RN-GER-01** | **Backlog futuro** | **Soft delete global em todos os CRUDs**: futuramente todas as entidades herdarão `ativo` (padrão `true`) em `BaseEntity`, migrando operações `DELETE` para inativação lógica (`ativo = false`) com filtro automático de ativos nas consultas padrão (além da definição futura de consulta/reativação pelo `admin`). |
-| **RN-GER-02** | **Definida (a implementar)** | **Controle de concorrência otimista**: `BaseEntity` deve possuir `@Version` para evitar sobrescrita concorrente (*lost updates*), especialmente na atualização de estoque e pedidos. |
-| **RN-GER-03** | **Definida (a implementar)** | **Validação obrigatória de entrada**: todos os DTOs de entrada devem validar obrigatoriedade, formatos (CPF, CNPJ, CEP, ISBN, e-mail) e limites numéricos (preços e quantidades positivos, estoque não negativo) via Bean Validation, retornando erros padronizados em `ProblemDetail` (RFC 7807). |
+| **RN-GER-02** | **Implementada** | **Controle de concorrência otimista**: `BaseEntity` possui `@Version` e `PersistenceExceptionMapper` mapeia `OptimisticLockException` para `409 Conflict`, protegendo atualizações concorrentes de estoque e pedidos. |
+| **RN-GER-03** | **Implementada** | **Validação obrigatória de entrada**: todos os DTOs de entrada validam obrigatoriedade, formatos (`@CPF`, `@CNPJ`, `@Cep`, `@Isbn`, `@Email`) e limites numéricos via Bean Validation, retornando erros padronizados em `ProblemDetail` (RFC 7807). |
 
 ---
 
@@ -197,8 +197,8 @@ erDiagram
 | **RN-END-02** | **Implementada** | **Acesso administrativo**: `admin` pode listar todos os endereços (`GET /enderecos`) e consultar/atualizar endereços de qualquer usuário para suporte. |
 | **RN-END-03** | **Implementada** | **Definição inicial de endereço principal**: ao criar um endereço via `POST /enderecos`, se o usuário ainda não possui endereços ativos, o novo endereço nasce com `principal = true`; nos cadastros seguintes, nasce com `principal = false`. |
 | **RN-END-04** | **Implementada** | **Obrigatoriedade de campos**: `logradouro`, `numero`, `bairro`, `cidade`, `estado` (UF de 2 caracteres), `cep`, `principal` e `usuario` são obrigatórios (`complemento` é opcional). |
-| **RN-END-05** | **Definida (a implementar)** | **Invariante de endereço principal único**: o cliente pode trocar o endereço principal (ex.: `PATCH /enderecos/{id}/principal`), desativando automaticamente o flag `principal` do anterior para manter exatamente um principal ativo. `EnderecoResponseDTO` deve expor `principal`. |
-| **RN-END-06** | **Definida (a implementar)** | **Exclusão de endereço (`DELETE /enderecos/{id}`)**: permite remover um endereço próprio (com ownership; migrará para soft delete quando `RN-GER-01` for adotada). Se o endereço removido era o principal e existirem outros endereços, outro endereço deve ser promovido a principal. |
+| **RN-END-05** | **Implementada** | **Invariante de endereço principal único**: o cliente troca o endereço principal via `PATCH /enderecos/{id}/principal` (anti-IDOR), desativando automaticamente o anterior para manter exatamente um principal. `EnderecoResponseDTO` expõe `principal`. |
+| **RN-END-06** | **Implementada** | **Exclusão de endereço (`DELETE /enderecos/{id}`)**: remove o endereço próprio (com ownership; migrará para soft delete quando `RN-GER-01` for adotada). Se o endereço removido era o principal, o primeiro endereço restante é promovido automaticamente a principal. |
 
 ---
 
@@ -222,10 +222,10 @@ erDiagram
 | **RN-PED-03** | **Implementada** | **Snapshot de preço unitário e cálculo de total**: cada `ItemPedido` captura `edicao.getPreco()` vigente no momento da compra e `valorTotal` é calculado como o somatório de `precoUnitario * quantidade`. |
 | **RN-PED-04** | **Implementada** | **Status inicial**: todo pedido nasce com `statusPedido = StatusPedido.PENDENTE` e `dataPedido = LocalDateTime.now()`. |
 | **RN-PED-05** | **Implementada** | **Isolamento por propriedade / anti-IDOR**: `GET /pedidos/me` retorna apenas pedidos do comprador autenticado; `GET /pedidos/{id}` bloqueia terceiros com `403 Forbidden`; `GET /pedidos` é exclusivo para `admin`. |
-| **RN-PED-06** | **Definida (a implementar)** | **Baixa imediata, expiração automática e estorno de estoque**: no `POST /pedidos`, validar que `quantidade > 0`, que a `Edicao` está ativa e que `edicao.estoque >= quantidade`, **decrementando `estoque` imediatamente na mesma transação** (protegido por `@Version`). Pedidos que permanecerem em `PENDENTE` ou `AGUARDANDO_PAGAMENTO` por mais de **24 horas** são cancelados automaticamente por job agendado (`quarkus-scheduler`). Em qualquer cancelamento (manual ou automático), as quantidades dos itens são **estornadas automaticamente** ao estoque. |
-| **RN-PED-07** | **Definida (a implementar)** | **Snapshot imutável de endereço de entrega**: o cliente deve informar um `enderecoId` no `POST /pedidos` (validando que o endereço existe, está ativo e pertence ao usuário autenticado). O `Pedido` copia os campos do endereço (`logradouro`, `numero`, `complemento`, `bairro`, `cidade`, `estado`, `cep`) como **snapshot imutável**, garantindo que alterações ou inativações futuras em `tb_endereco` não alterem pedidos já realizados. |
-| **RN-PED-08** | **Definida (a implementar)** | **Máquina de estados e permissões de transição (`StatusPedido`)**: no MVP atual (sem gateway externo), o avanço de pagamento/envio/entrega é feito manualmente pelo `admin`. Cliente (`user`) pode cancelar o próprio pedido **apenas** em `PENDENTE` ou `AGUARDANDO_PAGAMENTO`; `admin` pode avançar o fluxo operacional e cancelar qualquer pedido **antes de `ENTREGUE`**. `ENTREGUE` e `CANCELADO` são estados terminais. |
-| **RN-PED-09** | **Implementada (parcial)** | **Detalhamento completo na resposta**: `PedidoResponseDTO` já retorna `usuarioId` como `Long`, `StatusPedido` tipado e os itens comprados (`List<ItemPedidoResponseDTO>`). Na Fase 2, incluirá também o snapshot do endereço de entrega. |
+| **RN-PED-06** | **Implementada** | **Baixa imediata, expiração automática e estorno de estoque**: no `POST /pedidos`, valida `quantidade > 0` e disponibilidade, **decrementando `estoque` imediatamente na mesma transação** (`Produto.baixarEstoque`, protegido por `@Version`). O job agendado `PedidoExpiracaoScheduler` cancela automaticamente pedidos em `PENDENTE` ou `AGUARDANDO_PAGAMENTO` há mais de **24 horas**. Em qualquer cancelamento, as quantidades são **estornadas automaticamente** (`Produto.estornarEstoque`). |
+| **RN-PED-07** | **Implementada** | **Snapshot imutável de endereço de entrega**: o cliente informa `enderecoId` próprio no `POST /pedidos` (validado contra IDOR) e o `Pedido` persiste `@Embeddable EnderecoEntrega` como **snapshot imutável**, garantindo que alterações ou exclusões futuras em `tb_endereco` não afetem pedidos já realizados. |
+| **RN-PED-08** | **Implementada** | **Máquina de estados e permissões de transição (`StatusPedido`)**: `PATCH /pedidos/{id}/status` (`admin`) avança `PENDENTE -> AGUARDANDO_PAGAMENTO -> PAGO -> ENVIADO -> ENTREGUE`; `PATCH /pedidos/{id}/cancelar` permite ao `user` dono cancelar em `PENDENTE`/`AGUARDANDO_PAGAMENTO` e ao `admin` cancelar antes de `ENTREGUE`. `ENTREGUE` e `CANCELADO` são estados terminais. |
+| **RN-PED-09** | **Implementada** | **Detalhamento completo na resposta**: `PedidoResponseDTO` retorna `usuarioId` como `Long`, `StatusPedido` tipado, snapshot `enderecoEntrega` (`EnderecoEntregaDTO`) e os itens comprados (`List<ItemPedidoResponseDTO>`). |
 
 #### Máquina de Estados do Pedido (`RN-PED-08`)
 
@@ -255,9 +255,9 @@ stateDiagram-v2
 | `/editoras` | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
 | `/colecoes` | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
 | `/quadrinistas` | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
-| `/usuarios` | `POST /` | `GET /me` | `GET /`, `GET /{id}`, `GET /nome/{nome}`, `GET /login/{login}`, `GET /email/{email}`, `DELETE /{id}` |
-| `/enderecos` | — | `GET /me`, `GET /{id}`*, `GET /usuario/{usuarioId}`*, `POST /`, `PUT /{id}`* | `GET /` |
-| `/pedidos` | — | `GET /me`, `GET /{id}`*, `POST /` | `GET /` |
+| `/usuarios` | `POST /` | `GET /me` | `GET /`, `GET /{id}`, `GET /nome/{nome}`, `GET /email/{email}`, `DELETE /{id}` |
+| `/enderecos` | — | `GET /me`, `GET /{id}`*, `GET /usuario/{usuarioId}`*, `POST /`, `PUT /{id}`*, `PATCH /{id}/principal`*, `DELETE /{id}`* | `GET /` |
+| `/pedidos` | — | `GET /me`, `GET /{id}`*, `POST /`, `PATCH /{id}/cancelar`* | `GET /`, `PATCH /{id}/status` |
 
 *\* Sujeitos à validação de propriedade (ownership / anti-IDOR): `user` só acessa os próprios registros; `admin` possui acesso administrativo.*
 

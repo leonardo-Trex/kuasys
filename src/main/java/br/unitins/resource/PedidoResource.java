@@ -2,6 +2,7 @@ package br.unitins.resource;
 
 import br.unitins.dto.pedido.PedidoCreateDTO;
 import br.unitins.dto.pedido.PedidoResponseDTO;
+import br.unitins.dto.pedido.PedidoStatusUpdateDTO;
 import br.unitins.security.Roles;
 import br.unitins.service.interfaces.PedidoService;
 import jakarta.annotation.security.RolesAllowed;
@@ -9,6 +10,7 @@ import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -59,5 +61,21 @@ public class PedidoResource {
                 .status(Response.Status.CREATED)
                 .entity(responseDTO)
                 .build();
+    }
+
+    @PATCH
+    @Path("/{id}/status")
+    @RolesAllowed(Roles.ADMIN)
+    public Response atualizarStatus(@PathParam("id") Long id, @Valid PedidoStatusUpdateDTO dto) {
+        PedidoResponseDTO responseDTO = pedidoService.atualizarStatus(id, dto.status());
+        return Response.ok(responseDTO).build();
+    }
+
+    @PATCH
+    @Path("/{id}/cancelar")
+    @RolesAllowed({Roles.USER, Roles.ADMIN})
+    public Response cancelarPedido(@PathParam("id") Long id) {
+        PedidoResponseDTO responseDTO = pedidoService.cancelarPedido(id);
+        return Response.ok(responseDTO).build();
     }
 }

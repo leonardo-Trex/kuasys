@@ -12,7 +12,7 @@
 |---|---|---|---|---|
 | **BUG-01** | Crítica *(resolvida — Fase 1A)* | `UsuarioRepository` / `UsuarioResource` | Endpoint `GET /usuarios/login/{login}` e `findByLogin` removidos na Fase 1A. | Resolvido. |
 | **BUG-02** | Crítica *(resolvida — Fase 1A)* | `UsuarioServiceImpl.create` | Integrado com `KeycloakService.cadastrarUsuario(..., Perfil.USUARIO)` com checagem prévia de unicidade (`409`) e rollback compensatório no Keycloak. | Resolvido. |
-| **BUG-03** | Crítica | `PedidoServiceImpl.createPedido` (`src/main/java/br/unitins/service/PedidoServiceImpl.java:53-91`) | Validação de `quantidade > 0` foi ativada via Bean Validation na Fase 1A, mas ainda não verifica nem decrementa `Edicao.estoque` (previsto na Fase 2 com `@Version`). | Possibilidade de overselling (venda sem estoque). |
+| **BUG-03** | Crítica *(resolvida — Fase 2A)* | `PedidoServiceImpl.createPedido` / `Produto` | Validação de quantidade, disponibilidade, baixa atômica de estoque com `@Version`, estorno no cancelamento e job de expiração 24h implementados na Fase 2A. | Resolvido. |
 | **BUG-04** | Alta *(resolvida — Fase 1A)* | `QuadrinistaResource.alterar` / `QuadrinistaServiceImpl.update` | Implementado `update` completo com validação `404` e `@Valid`. | Resolvido. |
 | **BUG-05** | Alta *(resolvida — Fase 1A)* | `StatusPedidoConverter` + `Pedido.statusPedido` | Adicionado `@Converter(autoApply = true)` e removido `length = 50` da coluna `Long`. | Resolvido. |
 | **BUG-06** | Alta *(resolvida — Fase 1A)* | `EdicaoServiceImpl.create` / `update` | Valida existência de `Editora`, `Quadrinho`, `Colecao` (opcional) e `TipoCapa`, e atualiza `estoque` no `update`. | Resolvido. |
@@ -32,8 +32,7 @@
    - `CreditoServiceImpl.java` e `CarrinhoRepository.java` estão 100% comentados (serão reimplementados na Fase 2: `Credito` com `FuncaoCredito` e `Carrinho` em Redis).
    - `Pedido.tokenSessao` existe na tabela `tb_pedido` (será removido na Fase 2 com o carrinho autenticado no Redis).
    - `Usuario.perfil` é `@Transient` e sem setter (sempre `null`).
-6. **Divergência no domínio `Pedido` × `Endereco`** *(previsto na Fase 2)*:
-   - Não há vínculo/snapshot entre `Pedido` e `Endereco` de entrega.
+6. ~~Divergência no domínio `Pedido` × `Endereco`~~ *(resolvido na Fase 2A — `@Embeddable EnderecoEntrega` como snapshot imutável no `Pedido`)*.
 7. **Redundância estrutural em `Edicao` × `Colecao` × `Editora`** *(previsto na Fase 2)*:
    - Ainda pendente validar `edicao.editora == colecao.editora` quando `colecao` é informada (`RN-CAT-07`).
 

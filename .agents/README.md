@@ -50,6 +50,6 @@ Este diretório concentra a documentação operacional voltada a LLMs e agentes 
 
 ## 4. Armadilhas Conhecidas (Não Introduzir Regressões)
 
-Antes de alterar áreas sensíveis, considere os problemas ainda pendentes catalogados em [`docs/diagnostico-arquitetural.md`](../docs/diagnostico-arquitetural.md) e [`docs/seguranca.md`](../docs/seguranca.md):
-- `PedidoServiceImpl.createPedido` ainda não valida/baixa `Edicao.estoque` (`BUG-03`, previsto na Fase 2 com `@Version`).
-- `classDiagram.plantuml` na raiz está desatualizado em relação às entidades reais (ver seção 4 de `docs/diagnostico-arquitetural.md`).
+Antes de alterar áreas sensíveis, considere os itens ainda pendentes catalogados em [`docs/diagnostico-arquitetural.md`](../docs/diagnostico-arquitetural.md) e [`docs/seguranca.md`](../docs/seguranca.md):
+- Carrinho persistente no Redis (`Fase 2B`) e módulo `Credito` + validação `Edicao.editora == Colecao.editora` (`Fase 2C`).
+- `classDiagram.plantuml` na raiz está desatualizado em relação às entidades reais (será atualizado na Fase 2C).

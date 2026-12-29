@@ -62,6 +62,7 @@ class OwnershipEndpointTest {
         Edicao edicao = new Edicao();
         edicao.setNome("Watchmen #1");
         edicao.setPreco(new BigDecimal("25.00"));
+        edicao.setEstoque(10);
         setId(edicao, 1L);
 
         when(usuarioRepository.findByKeycloakId("kc-joao")).thenReturn(joao);
@@ -128,6 +129,7 @@ class OwnershipEndpointTest {
         given().contentType(ContentType.JSON)
                 .body("""
                         {
+                          "enderecoId": 10,
                           "itens": [
                             { "edicaoId": 1, "quantidade": 2 }
                           ]
@@ -138,9 +140,17 @@ class OwnershipEndpointTest {
                 .body("usuarioId", equalTo(1))
                 .body("statusPedido", equalTo("PENDENTE"))
                 .body("valorTotal", equalTo(50.00f))
+                .body("enderecoEntrega.logradouro", equalTo("Rua do João"))
                 .body("itens", hasSize(1))
                 .body("itens[0].produtoNome", equalTo("Watchmen #1"))
                 .body("itens[0].subTotal", equalTo(50.00f));
+
+        given().when().patch("/pedidos/100/cancelar")
+                .then().statusCode(200)
+                .body("statusPedido", equalTo("CANCELADO"));
+
+        given().when().patch("/enderecos/10/principal")
+                .then().statusCode(204);
     }
 
     @Test
@@ -168,6 +178,27 @@ class OwnershipEndpointTest {
                 .then().statusCode(403);
 
         given().when().get("/pedidos/200")
+                .then().statusCode(403);
+
+        given().when().patch("/pedidos/200/cancelar")
+                .then().statusCode(403);
+
+        given().contentType(ContentType.JSON)
+                .body("""
+                        {
+                          "enderecoId": 20,
+                          "itens": [
+                            { "edicaoId": 1, "quantidade": 1 }
+                          ]
+                        }
+                        """)
+                .when().post("/pedidos")
+                .then().statusCode(403);
+
+        given().when().patch("/enderecos/20/principal")
+                .then().statusCode(403);
+
+        given().when().delete("/enderecos/20")
                 .then().statusCode(403);
     }
 
@@ -200,6 +231,18 @@ class OwnershipEndpointTest {
         given().when().get("/pedidos/200")
                 .then().statusCode(200)
                 .body("usuarioId", equalTo(2));
+
+        given().contentType(ContentType.JSON)
+                .body("""
+                        {"status":"AGUARDANDO_PAGAMENTO"}
+                        """)
+                .when().patch("/pedidos/200/status")
+                .then().statusCode(200)
+                .body("statusPedido", equalTo("AGUARDANDO_PAGAMENTO"));
+
+        given().when().patch("/pedidos/200/cancelar")
+                .then().statusCode(200)
+                .body("statusPedido", equalTo("CANCELADO"));
     }
 
     @Test

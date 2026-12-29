@@ -169,6 +169,56 @@ class EnderecoServiceOwnershipTest {
         assertEquals("Rua Original", endereco.getLogradouro());
     }
 
+    @Test
+    void definirPrincipal_deveDesmarcarAnteriorEMarcarNovo() {
+        Usuario joao = novoUsuario(1L, "kc-joao");
+        Endereco primeiro = novoEndereco(10L, joao);
+        primeiro.setPrincipal(true);
+        Endereco segundo = novoEndereco(11L, joao);
+        segundo.setPrincipal(false);
+
+        when(repository.findById(11L)).thenReturn(segundo);
+        doNothing().when(currentUserService).assertOwnerOrAdmin(joao);
+        when(repository.findByUsuarioId(1L)).thenReturn(List.of(primeiro, segundo));
+
+        service.definirPrincipal(11L);
+
+        assertFalse(primeiro.getPrincipal());
+        assertTrue(segundo.getPrincipal());
+    }
+
+    @Test
+    void delete_deveRemoverEReelegerOutroEnderecoComoPrincipal() {
+        Usuario joao = novoUsuario(1L, "kc-joao");
+        Endereco primeiro = novoEndereco(10L, joao);
+        primeiro.setPrincipal(true);
+        Endereco segundo = novoEndereco(11L, joao);
+        segundo.setPrincipal(false);
+
+        when(repository.findById(10L)).thenReturn(primeiro);
+        doNothing().when(currentUserService).assertOwnerOrAdmin(joao);
+        when(repository.findByUsuarioId(1L)).thenReturn(List.of(segundo));
+
+        service.delete(10L);
+
+        verify(repository).delete(primeiro);
+        assertTrue(segundo.getPrincipal());
+    }
+
+    @Test
+    void definirPrincipalEDelete_devemLancarNotFoundEForbiddenQuandoAdequado() {
+        when(repository.findById(999L)).thenReturn(null);
+        assertThrows(NotFoundException.class, () -> service.definirPrincipal(999L));
+        assertThrows(NotFoundException.class, () -> service.delete(999L));
+
+        Usuario maria = novoUsuario(2L, "kc-maria");
+        Endereco enderecoMaria = novoEndereco(20L, maria);
+        when(repository.findById(20L)).thenReturn(enderecoMaria);
+        doThrow(new ForbiddenException()).when(currentUserService).assertOwnerOrAdmin(maria);
+        assertThrows(ForbiddenException.class, () -> service.definirPrincipal(20L));
+        assertThrows(ForbiddenException.class, () -> service.delete(20L));
+    }
+
     private static EnderecoCreateDTO novoCreateDTO() {
         return new EnderecoCreateDTO("Rua Nova", "100", "Casa", "Centro", "Palmas", "TO", "77000-000");
     }

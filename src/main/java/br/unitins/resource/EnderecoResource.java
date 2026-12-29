@@ -8,7 +8,9 @@ import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
@@ -90,6 +92,28 @@ public class EnderecoResource {
 
         return Response
                 .ok()
+                .build();
+    }
+
+    @PATCH
+    @Path("/{id}/principal")
+    @RolesAllowed({Roles.USER, Roles.ADMIN})
+    public Response definirPrincipal(@PathParam("id") Long id) {
+        service.definirPrincipal(id);
+
+        return Response
+                .noContent()
+                .build();
+    }
+
+    @DELETE
+    @Path("/{id}")
+    @RolesAllowed({Roles.USER, Roles.ADMIN})
+    public Response deletar(@PathParam("id") Long id) {
+        service.delete(id);
+
+        return Response
+                .noContent()
                 .build();
     }
 }

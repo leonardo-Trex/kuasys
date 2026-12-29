@@ -2,7 +2,9 @@ package br.unitins.service.interfaces;
 
 import br.unitins.dto.pedido.PedidoCreateDTO;
 import br.unitins.dto.pedido.PedidoResponseDTO;
+import br.unitins.model.enums.StatusPedido;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface PedidoService {
@@ -15,5 +17,9 @@ public interface PedidoService {
 
     List<PedidoResponseDTO> findByUsuario();
 
-//    BigDecimal total();
+    PedidoResponseDTO atualizarStatus(Long id, StatusPedido novoStatus);
+
+    PedidoResponseDTO cancelarPedido(Long id);
+
+    int cancelarPedidosExpirados(LocalDateTime limite);
 }

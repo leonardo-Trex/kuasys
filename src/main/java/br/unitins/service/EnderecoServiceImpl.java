@@ -91,4 +91,47 @@ public class EnderecoServiceImpl implements EnderecoService {
         e.setCep(dto.cep());
     }
 
+    @Override
+    @Transactional
+    public void definirPrincipal(Long id) {
+        Endereco alvo = repository.findById(id);
+        if (alvo == null) {
+            throw new NotFoundException("Endereço não encontrado.");
+        }
+        currentUserService.assertOwnerOrAdmin(alvo.getUsuario());
+
+        List<Endereco> enderecosDoUsuario = repository.findByUsuarioId(alvo.getUsuario().getId());
+        for (Endereco endereco : enderecosDoUsuario) {
+            endereco.setPrincipal(false);
+        }
+        alvo.setPrincipal(true);
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long id) {
+        Endereco alvo = repository.findById(id);
+        if (alvo == null) {
+            throw new NotFoundException("Endereço não encontrado.");
+        }
+        currentUserService.assertOwnerOrAdmin(alvo.getUsuario());
+
+        boolean eraPrincipal = Boolean.TRUE.equals(alvo.getPrincipal());
+        Usuario proprietario = alvo.getUsuario();
+        Long usuarioId = proprietario.getId();
+
+        proprietario.removeEndereco(alvo);
+        repository.delete(alvo);
+
+        if (eraPrincipal) {
+            List<Endereco> restantes = repository.findByUsuarioId(usuarioId);
+            for (Endereco candidato : restantes) {
+                if (candidato != alvo && !candidato.equals(alvo)) {
+                    candidato.setPrincipal(true);
+                    break;
+                }
+            }
+        }
+    }
+
 }

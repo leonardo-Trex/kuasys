@@ -104,7 +104,8 @@ class ValidationAndErrorHandlingTest {
                 .when().post("/pedidos")
                 .then()
                 .statusCode(400)
-                .body("status", equalTo(400));
+                .body("status", equalTo(400))
+                .body("errors.enderecoId", notNullValue());
     }
 
     @Test

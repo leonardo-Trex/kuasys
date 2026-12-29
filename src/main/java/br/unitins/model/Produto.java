@@ -1,5 +1,7 @@
 package br.unitins.model;
 
+import br.unitins.exceptions.ConflictException;
+import br.unitins.exceptions.ValidationException;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
@@ -55,5 +57,24 @@ public abstract class Produto extends BaseEntity {
 
     public void setEstoque(Integer estoque) {
         this.estoque = estoque;
+    }
+
+    public void baixarEstoque(int quantidade) {
+        if (quantidade <= 0) {
+            throw new ValidationException("A quantidade para baixa de estoque deve ser maior que zero.");
+        }
+        int disponivel = this.estoque == null ? 0 : this.estoque;
+        if (disponivel < quantidade) {
+            throw new ConflictException("Estoque insuficiente para o produto '" + this.nome + "'. Disponível: " + disponivel + ".");
+        }
+        this.estoque = disponivel - quantidade;
+    }
+
+    public void estornarEstoque(int quantidade) {
+        if (quantidade <= 0) {
+            throw new ValidationException("A quantidade para estorno de estoque deve ser maior que zero.");
+        }
+        int atual = this.estoque == null ? 0 : this.estoque;
+        this.estoque = atual + quantidade;
     }
 }

@@ -21,6 +21,10 @@ public abstract class BaseEntity {
     @Column(name = "data_atualizacao", nullable = false)
     private LocalDateTime dataAtualizacao;
 
+    @Version
+    @Column(nullable = false, columnDefinition = "bigint default 0")
+    private Long version = 0L;
+
     public Long getId() {
         return id;
     }
@@ -35,6 +39,10 @@ public abstract class BaseEntity {
 
     public LocalDateTime getDataAtualizacao() {
         return dataAtualizacao;
+    }
+
+    public Long getVersion() {
+        return version;
     }
 
 

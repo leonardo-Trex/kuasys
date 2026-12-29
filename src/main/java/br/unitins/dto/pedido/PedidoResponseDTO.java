@@ -13,6 +13,7 @@ public record PedidoResponseDTO(
         LocalDateTime dataPedido,
         StatusPedido statusPedido,
         BigDecimal valorTotal,
+        EnderecoEntregaDTO enderecoEntrega,
         List<ItemPedidoResponseDTO> itens
 ) {
 

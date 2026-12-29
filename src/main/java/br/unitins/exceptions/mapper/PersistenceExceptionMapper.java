@@ -1,11 +1,13 @@
 package br.unitins.exceptions.mapper;
 
 import br.unitins.exceptions.ProblemDetail;
+import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PersistenceException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
+import org.hibernate.StaleStateException;
 import org.hibernate.exception.ConstraintViolationException;
 
 import java.sql.SQLException;
@@ -16,6 +18,15 @@ public class PersistenceExceptionMapper implements ExceptionMapper<PersistenceEx
 
     @Override
     public Response toResponse(PersistenceException exception) {
+        if (hasCause(exception, OptimisticLockException.class) || hasCause(exception, StaleStateException.class)) {
+            return buildResponse(
+                    Response.Status.CONFLICT,
+                    "urn:kuasys:problem:optimistic-lock",
+                    "Conflict",
+                    "Conflito de concorrência: o recurso foi atualizado por outra requisição. Tente novamente."
+            );
+        }
+
         String sqlState = extractSqlState(exception);
         boolean isHibernateConstraint = hasCause(exception, ConstraintViolationException.class);
 

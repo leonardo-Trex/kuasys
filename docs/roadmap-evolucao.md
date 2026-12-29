@@ -52,29 +52,35 @@
 
 ---
 
-## Fase 2 — Completude das Regras de Negócio do E-commerce
+## Fase 2A — Estoque, `@Version`, Ciclo de Vida do Pedido e Endereços Completos *(Concluída)*
 
-- [ ] **Concorrência Otimista (`RN-GER-02`)**:
-  - [ ] Adicionar `@Version` em `BaseEntity` *(do `TODO_REFACTOR.md`)* para proteger atualizações concorrentes de estoque e pedidos.
-- [ ] **Estoque, Endereço e Ciclo de Vida do Pedido (`RN-PED-06` a `RN-PED-09`)**:
-  - [ ] Validar `quantidade > 0`, disponibilidade e baixar `Edicao.estoque` atomicamente no `POST /pedidos`, com estorno automático ao cancelar.
-  - [ ] Implementar job agendado (`quarkus-scheduler`) para cancelar automaticamente pedidos em `PENDENTE`/`AGUARDANDO_PAGAMENTO` há mais de **24 horas**, estornando o estoque.
-  - [ ] Exigir `enderecoId` próprio no `POST /pedidos` e gravar **snapshot imutável** dos dados de entrega no `Pedido`.
-  - [ ] Implementar máquina de estados de `StatusPedido` (MVP sem gateway externo): cliente cancela em `PENDENTE`/`AGUARDANDO_PAGAMENTO`; `admin` avança transições (`AGUARDANDO_PAGAMENTO -> PAGO -> ENVIADO -> ENTREGUE`) e cancela antes de `ENTREGUE`.
-  - [ ] Expor itens e snapshot de entrega no `PedidoResponseDTO` (com `usuarioId` como `Long`).
-- [ ] **Carrinho de Compras Persistente e Multi-dispositivo no Redis (`RN-CAR-01` a `RN-CAR-04`)**:
-  - [ ] Adicionar serviço `redis` (com persistência AOF/RDB e volume dedicado) no `docker-compose.yml` e dependência `quarkus-redis-client` no `pom.xml`.
-  - [ ] Implementar armazenamento do carrinho no Redis indexado pelo usuário autenticado (`carrinho:{keycloakId}`) com **TTL de 30 dias** (renovado a cada interação), guardando `edicaoId` + `quantidade` e resolvendo preço/estoque vigentes no PostgreSQL.
-  - [ ] Substituir o `CarrinhoRepository` JPA comentado pela implementação Redis, expor `/carrinho` (`user`/`admin`) e integrar checkout com `Pedido` (limpando a chave Redis após confirmação da transação e removendo `Pedido.tokenSessao`).
-- [ ] **Gestão Completa de Endereços (`RN-END-05`, `RN-END-06`)**:
-  - [ ] Implementar troca de endereço principal (`PATCH /enderecos/{id}/principal`) garantindo exatamente 1 principal ativo por usuário.
-  - [ ] Implementar `DELETE /enderecos/{id}` (com ownership e reeleição de principal).
-  - [ ] *(Em aberto para revisão futura)* Definir e implementar autoedição de perfil (`PUT /usuarios/me`).
-- [ ] **Catálogo Completo (`RN-CAT-07` a `RN-CAT-11`)**:
-  - [ ] Concluir o módulo de **Créditos** (`FuncaoCredito`: `ROTEIRISTA`, `DESENHISTA`, `ARTE_FINALISTA`, `COLORISTA`, `LETRISTA`, `CAPISTA`, `TRADUTOR`; `CreditoMapper`, `CreditoServiceImpl`, `CreditoResource` com `admin`/`@PermitAll`).
-  - [ ] Validar regra `Edicao` × `Colecao` × `Editora` (`colecao` opcional para *one-shots*; se informada, `edicao.editora == colecao.editora`).
-  - [x] Validar `dataFimPublicacao >= dataInicioPublicacao` e expor `completa` em `ColecaoResponseDTO` *(antecipado e concluído na Fase 1B)*.
-  - [ ] Atualizar `classDiagram.plantuml` para refletir o modelo consolidado. *(Mídia com SeaweedFS/WebP, Wishlist, pagamento real e frete permanecem no backlog futuro.)*
+- [x] **Concorrência Otimista (`RN-GER-02`)**:
+  - [x] Adicionar `@Version` em `BaseEntity` *(do `TODO_REFACTOR.md`)* e mapear `OptimisticLockException` para `409 Conflict` em `PersistenceExceptionMapper`.
+- [x] **Estoque, Endereço e Ciclo de Vida do Pedido (`RN-PED-06` a `RN-PED-09`)**:
+  - [x] Validar `quantidade > 0`, disponibilidade e baixar `Edicao.estoque` atomicamente no `POST /pedidos` (`Produto.baixarEstoque`), com estorno automático ao cancelar (`Produto.estornarEstoque`).
+  - [x] Implementar job agendado (`quarkus-scheduler` + `PedidoExpiracaoScheduler`) para cancelar automaticamente pedidos em `PENDENTE`/`AGUARDANDO_PAGAMENTO` há mais de **24 horas**, estornando o estoque.
+  - [x] Exigir `enderecoId` próprio no `POST /pedidos` e gravar **snapshot imutável** (`@Embeddable EnderecoEntrega`) no `Pedido`.
+  - [x] Implementar máquina de estados de `StatusPedido` (`PATCH /pedidos/{id}/status` admin e `PATCH /pedidos/{id}/cancelar` user/admin).
+  - [x] Expor itens e snapshot de entrega (`EnderecoEntregaDTO`) no `PedidoResponseDTO`.
+- [x] **Gestão Completa de Endereços (`RN-END-05`, `RN-END-06`)**:
+  - [x] Implementar troca de endereço principal (`PATCH /enderecos/{id}/principal`) garantindo exatamente 1 principal por usuário.
+  - [x] Implementar `DELETE /enderecos/{id}` (com ownership e reeleição automática de principal).
+
+---
+
+## Fase 2B — Carrinho de Compras Persistente e Multi-dispositivo no Redis (`RN-CAR-01` a `RN-CAR-04`)
+
+- [ ] Adicionar serviço `redis` (com persistência AOF/RDB e volume dedicado) no `docker-compose.yml` e dependência `quarkus-redis-client` no `pom.xml`.
+- [ ] Implementar armazenamento do carrinho no Redis indexado pelo usuário autenticado (`carrinho:{keycloakId}`) com **TTL de 30 dias** (renovado a cada interação), guardando `edicaoId` + `quantidade` e resolvendo preço/estoque vigentes no PostgreSQL.
+- [ ] Substituir o `CarrinhoRepository` JPA comentado pela implementação Redis, expor `/carrinho` (`user`/`admin`) e integrar checkout com `Pedido` (limpando a chave Redis após confirmação da transação e removendo `Pedido.tokenSessao`).
+
+---
+
+## Fase 2C — Catálogo Completo e Atualização do Diagrama (`RN-CAT-07`, `RN-CAT-08`)
+
+- [ ] Concluir o módulo de **Créditos** (`FuncaoCredito`: `ROTEIRISTA`, `DESENHISTA`, `ARTE_FINALISTA`, `COLORISTA`, `LETRISTA`, `CAPISTA`, `TRADUTOR`; `CreditoMapper`, `CreditoServiceImpl`, `CreditoResource` com `admin`/`@PermitAll`).
+- [ ] Validar regra `Edicao` × `Colecao` × `Editora` (`colecao` opcional para *one-shots*; se informada, `edicao.editora == colecao.editora`).
+- [ ] Atualizar `classDiagram.plantuml` para refletir o modelo consolidado. *(Mídia com SeaweedFS/WebP, Wishlist, pagamento real, frete e autoedição `PUT /usuarios/me` permanecem no backlog futuro.)*
 
 ---
 

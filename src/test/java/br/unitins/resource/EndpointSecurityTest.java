@@ -58,7 +58,11 @@ class EndpointSecurityTest {
             """;
 
     private static final String PEDIDO_JSON = """
-            {"itens":[{"edicaoId":1,"quantidade":2}]}
+            {"enderecoId":1,"itens":[{"edicaoId":1,"quantidade":2}]}
+            """;
+
+    private static final String PEDIDO_STATUS_JSON = """
+            {"status":"AGUARDANDO_PAGAMENTO"}
             """;
 
     @InjectMock
@@ -175,11 +179,15 @@ class EndpointSecurityTest {
         given().when().get("/enderecos/usuario/1").then().statusCode(401);
         given().contentType(ContentType.JSON).body("{}").when().post("/enderecos").then().statusCode(401);
         given().contentType(ContentType.JSON).body("{}").when().put("/enderecos/1").then().statusCode(401);
+        given().when().patch("/enderecos/1/principal").then().statusCode(401);
+        given().when().delete("/enderecos/1").then().statusCode(401);
 
         given().when().get("/pedidos").then().statusCode(401);
         given().when().get("/pedidos/me").then().statusCode(401);
         given().when().get("/pedidos/1").then().statusCode(401);
         given().contentType(ContentType.JSON).body("{}").when().post("/pedidos").then().statusCode(401);
+        given().contentType(ContentType.JSON).body("{}").when().patch("/pedidos/1/status").then().statusCode(401);
+        given().when().patch("/pedidos/1/cancelar").then().statusCode(401);
     }
 
     @Test
@@ -197,10 +205,13 @@ class EndpointSecurityTest {
         given().when().get("/enderecos/usuario/1").then().statusCode(200);
         given().contentType(ContentType.JSON).body(ENDERECO_JSON).when().post("/enderecos").then().statusCode(201);
         given().contentType(ContentType.JSON).body(ENDERECO_JSON).when().put("/enderecos/1").then().statusCode(200);
+        given().when().patch("/enderecos/1/principal").then().statusCode(204);
+        given().when().delete("/enderecos/1").then().statusCode(204);
 
         given().when().get("/pedidos/me").then().statusCode(200);
         given().when().get("/pedidos/1").then().statusCode(200);
         given().contentType(ContentType.JSON).body(PEDIDO_JSON).when().post("/pedidos").then().statusCode(201);
+        given().when().patch("/pedidos/1/cancelar").then().statusCode(200);
     }
 
     @Test
@@ -234,6 +245,7 @@ class EndpointSecurityTest {
 
         given().when().get("/enderecos").then().statusCode(403);
         given().when().get("/pedidos").then().statusCode(403);
+        given().contentType(ContentType.JSON).body("{}").when().patch("/pedidos/1/status").then().statusCode(403);
     }
 
     @Test
@@ -272,10 +284,14 @@ class EndpointSecurityTest {
         given().when().get("/enderecos/usuario/1").then().statusCode(200);
         given().contentType(ContentType.JSON).body(ENDERECO_JSON).when().post("/enderecos").then().statusCode(201);
         given().contentType(ContentType.JSON).body(ENDERECO_JSON).when().put("/enderecos/1").then().statusCode(200);
+        given().when().patch("/enderecos/1/principal").then().statusCode(204);
+        given().when().delete("/enderecos/1").then().statusCode(204);
         given().when().get("/pedidos").then().statusCode(200);
         given().when().get("/pedidos/me").then().statusCode(200);
         given().when().get("/pedidos/1").then().statusCode(200);
         given().contentType(ContentType.JSON).body(PEDIDO_JSON).when().post("/pedidos").then().statusCode(201);
+        given().contentType(ContentType.JSON).body(PEDIDO_STATUS_JSON).when().patch("/pedidos/1/status").then().statusCode(200);
+        given().when().patch("/pedidos/1/cancelar").then().statusCode(200);
     }
 
     @Test
@@ -291,6 +307,10 @@ class EndpointSecurityTest {
         given().when().get("/pedidos/me").then().statusCode(403);
         given().when().get("/pedidos/1").then().statusCode(403);
         given().contentType(ContentType.JSON).body("{}").when().post("/pedidos").then().statusCode(403);
+        given().contentType(ContentType.JSON).body("{}").when().patch("/pedidos/1/status").then().statusCode(403);
+        given().when().patch("/pedidos/1/cancelar").then().statusCode(403);
+        given().when().patch("/enderecos/1/principal").then().statusCode(403);
+        given().when().delete("/enderecos/1").then().statusCode(403);
         given().contentType(ContentType.JSON).body("{}").when().post("/colecoes").then().statusCode(403);
     }
 }
