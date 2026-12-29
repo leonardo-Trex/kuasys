@@ -13,38 +13,42 @@
 
 ---
 
-## Fase 0 — Hardening Imediato de Segurança (Prioridade Máxima)
+## Fase 0 — Hardening Imediato de Segurança *(Concluída)*
 
-- [ ] **SEC-01**: Remover `src/main/resources/META-INF/resources/private.pem` e `public.pem` (expostos via HTTP estático e versionados no Git).
+- [x] **SEC-01**: Remover `src/main/resources/META-INF/resources/private.pem` e `public.pem` (expostos via HTTP estático e versionados no Git).
 - [x] **SEC-02**: Client/realm antigo substituído por novo client confidencial (segredo antigo no histórico Git não possui mais validade operacional).
-- [ ] **SEC-04**: Remover dependências de segurança redundantes/mortas no `pom.xml` (`jbcrypt`, `quarkus-keycloak-authorization` se não usada, revisar `smallrye-jwt*`).
-- [ ] **SEC-06**: Alinhar `quarkus.keycloak.admin-client.client-id=kuasys-backend-client` para unificar OIDC e Admin Client em **1 único client confidencial** com `${KEYCLOAK_CLIENT_SECRET}` (e atualizar `.env.example`).
-- [ ] **SEC-05**: Atualizar `openapi.yaml` para Authorization Code + PKCE e corrigir o escopo do cadeado em rotas `@PermitAll`.
-- [ ] **SEC-08**: Endurecer `ImagemResource` (caminho configurável via `@ConfigProperty`, proteção contra symlinks com `toRealPath()`, validação de nome de arquivo).
-- [ ] **SEC-10**: Restringir `quarkus.hibernate-orm.log.sql=true` ao perfil `%dev`.
+- [x] **SEC-04**: Remover dependências de segurança redundantes/mortas no `pom.xml` (`jbcrypt`, `quarkus-smallrye-jwt`, `quarkus-smallrye-jwt-build`, `quarkus-keycloak-authorization`).
+- [x] **SEC-06**: Alinhar `quarkus.keycloak.admin-client.client-id=kuasys-backend-client` para unificar OIDC e Admin Client em **1 único client confidencial** com `${KEYCLOAK_CLIENT_SECRET}` (e atualizar `.env.example`).
+- [x] **SEC-05**: Atualizar `openapi.yaml` para Authorization Code + PKCE e remover o cadeado global em rotas `@PermitAll`.
+- [x] **SEC-08**: Desativar/remover `ImagemResource` da API (eliminando leitura direta do filesystem local), postergando o serviço de mídia para fase futura com SeaweedFS (S3) + WebP.
+- [x] **SEC-10**: Restringir `quarkus.hibernate-orm.log.sql=true` ao perfil `%dev`.
 
 ---
 
-## Fase 1 — Correção de Bugs, Validação e Padronização de Contratos
+## Fase 1A — Correção de Bugs Latentes, Validação e Tratamento Global de Erros
 
 ### Correções de Bugs Latentes
 - [ ] **BUG-01**: Remover `GET /usuarios/login/{login}`, `UsuarioService.findByLogin` e `UsuarioRepository.findByLogin` (o login no Keycloak já é o `email`, coberto por `GET /usuarios/email/{email}`).
 - [ ] **BUG-02 / BUG-07**: Integrar `UsuarioServiceImpl.create` e `delete` com `KeycloakService` (criação transacional com rollback compensatório no Keycloak + sincronização de desativação/exclusão).
 - [ ] **BUG-04**: Implementar `QuadrinistaService.update` e `PUT /quadrinistas/{id}` (ou remover o endpoint stub que retorna `200 OK` sem efeito).
 - [ ] **BUG-05**: Adicionar `@Converter(autoApply = true)` em `StatusPedidoConverter` e corrigir a definição de coluna em `Pedido.statusPedido`.
-- [ ] **BUG-06**: Validar IDs de associações em `EdicaoServiceImpl.create`/`update` e incluir atualização de `estoque` e `nomeImagem`.
+- [ ] **BUG-06**: Validar IDs de associações em `EdicaoServiceImpl.create`/`update` e incluir atualização de `estoque` no `update`.
 - [ ] **BUG-08**: Tratar `null` em `findById`, `update` e `delete` de todos os services (retornando `404 Not Found` em vez de `200` vazio ou `500` NPE).
 
 ### Validação e Tratamento de Erros *(integra `TODO_REFACTOR.md`)*
-- [ ] Aplicar **Bean Validation** (`@NotBlank`, `@NotNull`, `@Positive`, `@Email`, `@Size`) em todos os DTOs de entrada e adicionar `@Valid` em `UsuarioResource`, `QuadrinistaResource` e `PedidoResource`.
+- [ ] Aplicar **Bean Validation** (`@NotBlank`, `@NotNull`, `@Positive`, `@PositiveOrZero`, `@Email`, `@Size`) em todos os DTOs de entrada e adicionar `@Valid` em `UsuarioResource`, `QuadrinistaResource` e `PedidoResource`.
 - [ ] Implementar validação customizada de **CPF**, **CEP** e **ISBN**.
 - [ ] Criar `ExceptionMapper`s globais padronizados em `ProblemDetail` (RFC 7807) para `ConstraintViolationException`, `NotFoundException`, `ForbiddenException` e conflitos de unicidade/FK (`409 Conflict`).
 
-### Alinhamento de Contratos DTO / API
-- [ ] Padronizar `EdicaoResponseDTO` (incluir `estoque` e `nomeImagem`, remover duplicidade `tipoCapaId`/`tipoCapa`) e alinhar `nomeEdicao` vs. `nome`.
+---
+
+## Fase 1B — Alinhamento de Contratos DTO / API e Limpeza
+
+- [ ] Desativar/remover temporariamente o campo `nomeImagem` (`Produto`, `EdicaoCreateDTO`) — será substituído futuramente por um ID/chave de objeto retornado pelo **SeaweedFS (S3)** na Fase 4.
+- [ ] Padronizar `EdicaoResponseDTO` (incluir `estoque`, remover duplicidade `tipoCapaId`/`tipoCapa`) e alinhar `nomeEdicao` vs. `nome`.
 - [ ] Padronizar `PedidoResponseDTO` (`usuarioId` como `Long`, incluir lista de itens e verificar `statusPedidoId`).
-- [ ] Decidir destino de `ColecaoUpdateDTO`, incluir `editora`/`isCompleta` em `ColecaoResponseDTO` e expor `isPrincipal` em `EnderecoResponseDTO`.
-- [ ] Limpar código morto/comentado (`UsuarioServiceImpl.update`, `PedidoService.finalizarCompra`, `CarrinhoRepository` se não usado).
+- [ ] Decidir destino de `ColecaoUpdateDTO`, incluir `editora`/`isCompleta` em `ColecaoResponseDTO` e expor `principal` em `EnderecoResponseDTO`.
+- [ ] Limpar código morto/comentado (`UsuarioServiceImpl.update`, `PedidoService.finalizarCompra`).
 
 ---
 
@@ -67,12 +71,11 @@
   - [ ] Implementar troca de endereço principal (`PATCH /enderecos/{id}/principal`) garantindo exatamente 1 principal ativo por usuário.
   - [ ] Implementar `DELETE /enderecos/{id}` (soft delete com ownership e reeleição de principal).
   - [ ] *(Em aberto para revisão futura)* Definir e implementar autoedição de perfil (`PUT /usuarios/me`).
-- [ ] **Catálogo Completo (`RN-CAT-07` a `RN-CAT-12`)**:
+- [ ] **Catálogo Completo (`RN-CAT-07` a `RN-CAT-11`)**:
   - [ ] Concluir o módulo de **Créditos** (`FuncaoCredito`: `ROTEIRISTA`, `DESENHISTA`, `ARTE_FINALISTA`, `COLORISTA`, `LETRISTA`, `CAPISTA`, `TRADUTOR`; `CreditoMapper`, `CreditoServiceImpl`, `CreditoResource` com `admin`/`@PermitAll`).
   - [ ] Validar regra `Edicao` × `Colecao` × `Editora` (`colecao` opcional para *one-shots*; se informada, `edicao.editora == colecao.editora`).
   - [ ] Validar `dataFimPublicacao >= dataInicioPublicacao` e expor `isCompleta` em `ColecaoResponseDTO`.
-  - [ ] Pavimentar abstração `ImagemStorageService` (desacoplada do filesystem local, com caminho configurável via `@ConfigProperty`) para futura integração com **SeaweedFS (S3)** no Docker e uploads em **WebP** convertidos pelo frontend.
-  - [ ] Atualizar `classDiagram.plantuml` para refletir o modelo consolidado. *(Wishlist, pagamento real, frete e SeaweedFS/WebP permanecem no backlog futuro.)*
+  - [ ] Atualizar `classDiagram.plantuml` para refletir o modelo consolidado. *(Mídia com SeaweedFS/WebP, Wishlist, pagamento real e frete permanecem no backlog futuro.)*
 
 ---
 
@@ -101,8 +104,9 @@
 - [ ] Testes unitários dos services ainda sem cobertura (`Colecao`, `Edicao`, `Editora`, `Quadrinista`, `Usuario`, `Keycloak`).
 - [ ] Testes dos repositories com PostgreSQL real (DevServices / Testcontainers em perfil dedicado).
 
-### Operação, Frontend (BFF) e Segurança de Borda
+### Operação, Frontend (BFF), Mídia Futura e Segurança de Borda
 - [ ] Evoluir `quarkus.oidc.application-type` para **`hybrid`** (arquitetura **BFF — Backend-for-Frontend** com cookie `HttpOnly` + suporte a Bearer JWT) utilizando o único client confidencial `kuasys-backend-client` ao conectar o frontend.
+- [ ] Reintroduzir módulo de imagens (`RN-CAT-12`) integrado a **SeaweedFS (S3)** no Docker Compose, aceitando uploads em **WebP** convertidos pelo frontend (com abstração `ImagemStorageService`).
 - [ ] Configurar CORS por perfil, headers de segurança HTTP e rate limiting.
 - [ ] Adicionar Health Checks (`quarkus-smallrye-health`), métricas (`quarkus-micrometer`) e logging estruturado com correlation ID.
 - [ ] Implementar auditoria básica (`createdBy` / `updatedBy` a partir do `CurrentUserService`).

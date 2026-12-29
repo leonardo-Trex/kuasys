@@ -5,14 +5,11 @@ info:
 
 components:
   securitySchemes:
-    # Usando o nome exato que o Quarkus gera, nós engolimos o esquema automático dele!
     SecurityScheme:
       type: oauth2
-      description: Insira as credenciais do Keycloak para a apresentação
+      description: Autenticação OAuth2 via Keycloak (Authorization Code + PKCE)
       flows:
-        password:
+        authorizationCode:
+          authorizationUrl: http://localhost:8080/realms/kuasys-realm/protocol/openid-connect/auth
           tokenUrl: http://localhost:8080/realms/kuasys-realm/protocol/openid-connect/token
-
-# Aplica o nosso cadeado unificado globalmente
-security:
-  - SecurityScheme: [ ]
+          scopes: {}

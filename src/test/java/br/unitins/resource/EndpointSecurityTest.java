@@ -102,8 +102,9 @@ class EndpointSecurityTest {
         given().when().get("/quadrinistas").then().statusCode(200);
         given().when().get("/quadrinistas/1").then().statusCode(200);
 
-        // Imagem inexistente retorna 404 (passou pela autorização pública)
-        given().when().get("/imagens/arquivo-inexistente.png").then().statusCode(404);
+        // Chaves PEM removidas de META-INF/resources não devem ser servidas via HTTP
+        given().when().get("/private.pem").then().statusCode(404);
+        given().when().get("/public.pem").then().statusCode(404);
 
         // Autocadastro de usuário é público
         given().contentType(ContentType.JSON).body("{}")

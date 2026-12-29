@@ -14,7 +14,7 @@ Este diretório concentra a documentação operacional voltada a LLMs e agentes 
 - **Porta HTTP da API**: `8081` (`quarkus.http.port=8081`)
 
 ### Organização dos Pacotes (`src/main/java/br/unitins/`)
-- `resource/` — Endpoints Jakarta REST (9 Resources)
+- `resource/` — Endpoints Jakarta REST (8 Resources ativos; `ImagemResource` desativado até futura migração para SeaweedFS)
 - `service/` e `service/interfaces/` — Regras de negócio e orquestração transacional
 - `repository/` — Repositórios Panache (`PanacheRepository`)
 - `model/` e `model/enums/` — Entidades JPA (herdam de `BaseEntity`) e enums de domínio
@@ -51,7 +51,6 @@ Este diretório concentra a documentação operacional voltada a LLMs e agentes 
 ## 4. Armadilhas Conhecidas (Não Introduzir Regressões)
 
 Antes de alterar áreas sensíveis, considere os problemas já catalogados em [`docs/diagnostico-arquitetural.md`](../docs/diagnostico-arquitetural.md) e [`docs/seguranca.md`](../docs/seguranca.md):
-- `src/main/resources/META-INF/resources/private.pem` e `public.pem` ainda existem e ficam expostos via HTTP estático (item prioritário `SEC-01`).
 - `UsuarioRepository.findByLogin` referencia um atributo `login` inexistente em `Usuario` (`BUG-01`).
 - `UsuarioServiceImpl.create` ainda não integra com `KeycloakService` nem preenche `keycloakId` (`BUG-02`).
 - `StatusPedidoConverter` não possui `@Converter` (`BUG-05`).

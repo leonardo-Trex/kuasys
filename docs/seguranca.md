@@ -19,11 +19,15 @@
    - `CurrentUserService` extrai o `sub` (`keycloakId`) do `JsonWebToken` autenticado para:
      - Derivar o dono em `POST /pedidos`, `POST /enderecos`, `GET /usuarios/me`, `GET /enderecos/me` e `GET /pedidos/me`.
      - Bloquear com `403 Forbidden` tentativas de usuários `user` consultarem ou modificarem endereços ou pedidos de terceiros (`GET /enderecos/{id}`, `PUT /enderecos/{id}`, `GET /enderecos/usuario/{usuarioId}`, `GET /pedidos/{id}`).
-5. **Proteção Básica em Download de Imagens (`ImagemResource`)**:
-   - Normalização de caminho (`normalize()`) + verificação `startsWith(DIRETORIO_SEGURO)` contra *Directory Traversal* básico.
-   - Validação de MIME type via `Files.probeContentType` exigindo prefixo `image/`.
+5. **Hardening de Fase 0 concluído**:
+   - `META-INF/resources/private.pem` e `public.pem` removidos (`SEC-01`).
+   - Dependências redundantes removidas do `pom.xml`: `jbcrypt`, `quarkus-smallrye-jwt`, `quarkus-smallrye-jwt-build`, `quarkus-keycloak-authorization` (`SEC-04`).
+   - `openapi.yaml` migrado para OAuth2 `authorizationCode` + PKCE sem cadeado global em rotas `@PermitAll` (`SEC-05`).
+   - OIDC e Keycloak Admin Client unificados em **1 único client confidencial** (`kuasys-backend-client`, `SEC-06`).
+   - `ImagemResource` desativado/removido da API até futura implementação com SeaweedFS (S3) + WebP (`SEC-08`).
+   - `log.sql` restrito exclusivamente ao perfil `%dev` (`SEC-10`).
 6. **Cobertura Automatizada de Segurança**:
-   - 21 testes dedicados de segurança/ownership (`EndpointSecurityTest`, `OwnershipEndpointTest`, `CurrentUserServiceTest`) rodando em `./mvnw test`.
+   - 21 testes dedicados de segurança/ownership (`EndpointSecurityTest`, `OwnershipEndpointTest`, `CurrentUserServiceTest`), incluindo verificação de que `/private.pem` e `/public.pem` retornam `404`.
 
 ---
 
@@ -31,16 +35,16 @@
 
 | ID | Severidade | Localização | Descrição do Risco | Recomendação Futura |
 |---|---|---|---|---|
-| **SEC-01** | **CRÍTICA** | `src/main/resources/META-INF/resources/private.pem` e `public.pem` | No Quarkus, todo arquivo dentro de `META-INF/resources/` é servido **publicamente como recurso estático HTTP** (ex.: `GET /private.pem`). Além disso, a chave privada está commitada no repositório Git. | Remover ambos os arquivos imediatamente (se não forem usados pelo Keycloak/OIDC), revogar/substituir qualquer chave comprometida e limpar do histórico do Git caso tenham sido usadas em qualquer ambiente real. |
+| **SEC-01** | **CRÍTICA** *(resolvida)* | `src/main/resources/META-INF/resources/private.pem` e `public.pem` | Arquivos removidos na Fase 0 (não são mais servidos via HTTP estático). | Concluído. |
 | **SEC-02** | **BAIXA** *(mitigada)* | Histórico Git (commit `f09c4fb` e anteriores em `application.properties` / `KEYCLOAK_SECURITY_CONFIG.md`) | Um `client_secret` hardcoded antigo (`Ma7ZNjU5uc9nqLolt6vIaoSEEfTHqDAK`) permanece no `git log`. O realm/client antigo já foi substituído por um novo, portanto o segredo não tem mais validade operacional. | Apenas considerar limpeza de histórico se o repositório for público e ferramentas de *secret scanning* gerarem alertas. |
 | **SEC-03** | **ALTA** | `UsuarioResource.incluir` (`POST /usuarios`) + `UsuarioServiceImpl.create` | Endpoint público (`@PermitAll`) sem Bean Validation, sem integração com `KeycloakService`, sem política de senha forte, sem proteção contra abuso/spam (rate limiting/CAPTCHA) e com risco de enumeração de e-mail/CPF por mensagens de erro detalhadas. | Integrar com `KeycloakService`, validar todos os campos, aplicar rate limiting e retornar mensagens genéricas onde aplicável. |
-| **SEC-04** | **ALTA** | `pom.xml` (linhas 90-116) | Coexistência de múltiplas bibliotecas de segurança redundantes/não utilizadas: `org.mindrot:jbcrypt` (sem uso), `quarkus-smallrye-jwt` + `quarkus-smallrye-jwt-build` junto com `quarkus-oidc` e `quarkus-keycloak-authorization` (que não está habilitada). Em dev/test o `SmallryeJwtDevModeProcessor` gera inclusive um par de chaves em memória. | Remover dependências não utilizadas (`jbcrypt`, `quarkus-keycloak-authorization` se não usar policy enforcer, e revisar se `smallrye-jwt` pode ser substituído ou mantido apenas pela API de `JsonWebToken` já trazida pelo `quarkus-oidc`). |
-| **SEC-05** | **ALTA** | `src/main/resources/openapi.yaml` | Configura OAuth2 com fluxo `password` (ROPC — *Resource Owner Password Credentials*), deprecado no OAuth 2.1 por expor credenciais do usuário ao cliente, e aplica o cadeado `security` globalmente até em rotas `@PermitAll`. | Migrar o fluxo interativo do Swagger UI para `authorizationCode` + PKCE e refletir corretamente rotas públicas vs. protegidas no OpenAPI. |
-| **SEC-06** | **MÉDIA** | `src/main/resources/application.properties` (linhas 25-39) | `quarkus.oidc.client-id=kuasys-backend-client` e `quarkus.keycloak.admin-client.client-id=kuasys-client` apontam para client IDs diferentes compartilhando a mesma variável `${KEYCLOAK_CLIENT_SECRET}`. | **Decisão definida**: unificar ambos em **1 único client confidencial** (`kuasys-backend-client`) com *Service Accounts* habilitado (`manage-users` em `realm-management`), compartilhando legitimamente um único `${KEYCLOAK_CLIENT_SECRET}`. |
+| **SEC-04** | **ALTA** *(resolvida)* | `pom.xml` | Dependências redundantes (`jbcrypt`, `quarkus-smallrye-jwt`, `quarkus-smallrye-jwt-build`, `quarkus-keycloak-authorization`) removidas na Fase 0. | Concluído. |
+| **SEC-05** | **ALTA** *(resolvida)* | `src/main/resources/openapi.yaml` | Migrado na Fase 0 para `authorizationCode` (+ PKCE em `%dev`), sem cadeado global em rotas `@PermitAll`. | Concluído. |
+| **SEC-06** | **MÉDIA** *(resolvida)* | `src/main/resources/application.properties` | OIDC e Admin Client unificados na Fase 0 em 1 único client confidencial (`kuasys-backend-client`). | Concluído. |
 | **SEC-07** | **MÉDIA** | `src/main/resources/application.properties` | Não há configuração explícita de **CORS** (`quarkus.http.cors.*`), **headers de segurança HTTP** (CSP, `X-Content-Type-Options`, `X-Frame-Options`, HSTS em produção) nem **rate limiting**. | Definir origens CORS explícitas por perfil, adicionar filtros/headers de segurança e rate limiting (na borda/proxy reverso ou via extensão). |
-| **SEC-08** | **MÉDIA** | `ImagemResource.java` (linhas 18-55) | Usa `Path.normalize()` sem resolver links simbólicos (`toRealPath()` / `Files.isSymbolicLink`), permitindo potencial escape caso exista symlink dentro do diretório de imagens; além disso, o diretório é hardcoded em `${user.home}/kuasys/imagens`. | Externalizar o diretório via `@ConfigProperty`, rejeitar symlinks ou validar `toRealPath().startsWith(DIRETORIO_SEGURO.toRealPath())` e restringir o nome de arquivo a regex segura (`^[a-zA-Z0-9._-]+$`). |
+| **SEC-08** | **MÉDIA** *(resolvida)* | `ImagemResource.java` | `ImagemResource` desativado/removido da API na Fase 0; mídia será reintroduzida futuramente com **SeaweedFS (S3) + WebP**. | Concluído. |
 | **SEC-09** | **MÉDIA** | `UsuarioServiceImpl.delete` | Exclui o registro no banco sem revogar/desabilitar a conta no Keycloak. | Sincronizar desativação/exclusão com `KeycloakService` (e revogar sessões ativas no Keycloak). |
-| **SEC-10** | **BAIXA** | `src/main/resources/application.properties` (linha 13) | `quarkus.hibernate-orm.log.sql=true` está habilitado em todos os perfis, inclusive `%prod`. | Restringir para `%dev.quarkus.hibernate-orm.log.sql=true` evitando vazamento de estrutura de consultas e degradação de performance em produção. |
+| **SEC-10** | **BAIXA** *(resolvida)* | `src/main/resources/application.properties` | Restrito na Fase 0 para `%dev.quarkus.hibernate-orm.log.sql=true`. | Concluído. |
 
 ---
 
@@ -57,10 +61,12 @@ Para a futura integração com o frontend, a arquitetura definida utiliza **1 ú
 
 ## 4. Checklist Rápido de Hardening Pré-Produção
 
-- [ ] Remover `META-INF/resources/private.pem` e `public.pem`.
-- [ ] Limpar dependências de segurança não usadas no `pom.xml`.
-- [ ] Alinhar `quarkus.keycloak.admin-client.client-id=kuasys-backend-client` (client confidencial único) e garantir HTTPS/TLS (`tls.verification=required` fora de `%dev`).
+- [x] Remover `META-INF/resources/private.pem` e `public.pem`.
+- [x] Desativar/remover `ImagemResource` da API até a introdução do SeaweedFS (S3).
+- [x] Limpar dependências de segurança não usadas no `pom.xml`.
+- [x] Alinhar `quarkus.keycloak.admin-client.client-id=kuasys-backend-client` (client confidencial único).
+- [x] Substituir OAuth2 `password` flow no `openapi.yaml` por Authorization Code + PKCE.
+- [x] Restringir `log.sql` apenas ao perfil `%dev`.
 - [ ] Configurar CORS restrito, headers de segurança HTTP e rate limiting.
-- [ ] Substituir OAuth2 `password` flow no `openapi.yaml` por Authorization Code + PKCE.
 - [ ] Integrar e endurecer `POST /usuarios` (Bean Validation + Keycloak + proteção contra abuso).
-- [ ] Restringir `log.sql` apenas ao perfil `%dev`.
+- [ ] Garantir HTTPS/TLS (`tls.verification=required` fora de `%dev`).

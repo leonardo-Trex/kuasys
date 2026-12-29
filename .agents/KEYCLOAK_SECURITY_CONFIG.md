@@ -35,7 +35,6 @@ As constantes ficam centralizadas em `br.unitins.security.Roles` e mapeadas em `
 | `EditoraResource` (`/editoras`) | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
 | `ColecaoResource` (`/colecoes`) | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
 | `QuadrinistaResource` (`/quadrinistas`) | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
-| `ImagemResource` (`/imagens`) | `GET /{nomeArquivo}` | — | — |
 | `UsuarioResource` (`/usuarios`) | `POST /` (autocadastro) | `GET /me` | `GET /`, `GET /{id}`, `GET /nome/{nome}`, `GET /login/{login}`, `GET /email/{email}`, `DELETE /{id}` |
 | `EnderecoResource` (`/enderecos`) | — | `GET /me`, `GET /{id}`, `GET /usuario/{usuarioId}`, `POST /`, `PUT /{id}` *(com ownership)* | `GET /` |
 | `PedidoResource` (`/pedidos`) | — | `GET /me`, `GET /{id}`, `POST /` *(com ownership)* | `GET /` |
@@ -56,14 +55,16 @@ quarkus.security.jaxrs.deny-unannotated-endpoints=true
 # Administração de usuários no Keycloak
 quarkus.keycloak.admin-client.server-url=http://localhost:8080
 quarkus.keycloak.admin-client.realm=kuasys-realm
-quarkus.keycloak.admin-client.client-id=kuasys-client
+quarkus.keycloak.admin-client.client-id=kuasys-backend-client
 quarkus.keycloak.admin-client.client-secret=${KEYCLOAK_CLIENT_SECRET}
 quarkus.keycloak.admin-client.grant-type=client-credentials
+%dev.quarkus.swagger-ui.oauth-use-pkce-with-authorization-code-grant=true
+%dev.quarkus.swagger-ui.oauth-client-id=kuasys-backend-client
 ```
 
 Por padrão, o `quarkus-oidc` extrai as roles do access token a partir de `realm_access.roles` e `resource_access.<client-id>.roles`.
 
-> **Decisão arquitetural (Fase 0 / Frontend BFF)**: OIDC e Admin Client serão unificados em **1 único client confidencial** (`kuasys-backend-client`, com *Service Accounts* e *Standard Flow* habilitados). Ao integrar o frontend, o backend atuará como **BFF** migrando `quarkus.oidc.application-type` para `hybrid` (cookie `HttpOnly` para o navegador + Bearer JWT para clientes API).
+> **Arquitetura com Frontend (BFF)**: OIDC e Admin Client estão unificados em **1 único client confidencial** (`kuasys-backend-client`, com *Service Accounts* e *Standard Flow* habilitados). Ao integrar o frontend, o backend atuará como **BFF** migrando `quarkus.oidc.application-type` para `hybrid` (cookie `HttpOnly` para o navegador + Bearer JWT para clientes API).
 
 ## Fluxo de Autenticação e Autorização
 

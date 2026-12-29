@@ -163,14 +163,14 @@ erDiagram
 | **RN-CAT-02** | **Implementada** | **Gestão exclusiva de administradores**: criar, alterar e inativar qualquer entidade do catálogo (`/quadrinhos`, `/edicoes`, `/editoras`, `/colecoes`, `/quadrinistas`, `/creditos`) exige role `admin`. |
 | **RN-CAT-03** | **Implementada** | **Hierarquia de Produto**: `Produto` utiliza herança `SINGLE_TABLE` (`tb_produto`) com discriminador `tipo_produto`, sendo `Edicao` o único tipo concreto atual (`EDICAO`). |
 | **RN-CAT-04** | **Implementada** | **Unicidade de ISBN**: `Edicao.isbn` possui restrição `UNIQUE` e `NOT NULL` em banco (`length = 20`). |
-| **RN-CAT-05** | **Implementada** | **Entrega segura de imagens**: `GET /imagens/{nomeArquivo}` serve apenas arquivos do tipo `image/*` contidos no diretório seguro configurado, rejeitando *Directory Traversal* com `403`. |
+| **RN-CAT-05** | **Desativada na Fase 0** | **Entrega local de imagens (`ImagemResource`)**: removida da API na Fase 0 até a adoção do SeaweedFS (S3) + WebP em fase futura (`RN-CAT-12`). |
 | **RN-CAT-06** | **Implementada** | **Encapsulamento de coleções de domínio**: listas de agregados (`Colecao.edicoes`, `Editora.colecoes`, `Quadrinho.edicoes`, `Quadrinho.creditos`) são expostas somente leitura (`Collections.unmodifiableList`) com métodos `add*`/`remove*` que sincronizam os dois lados do relacionamento. |
 | **RN-CAT-07** | **Definida (a implementar)** | **Consistência `Edicao` × `Colecao` × `Editora`**: o vínculo de `Edicao` com `Colecao` é **opcional** (permitindo edições avulsas / *one-shots*). Quando `colecao` é informada, `edicao.editora` **deve obrigatoriamente coincidir** com `colecao.editora`. |
 | **RN-CAT-08** | **Definida (a implementar)** | **Módulo de Créditos Autorais**: `Credito` vincula `Quadrinho` e `Quadrinista` usando o enum `FuncaoCredito` (`ROTEIRISTA`, `DESENHISTA`, `ARTE_FINALISTA`, `COLORISTA`, `LETRISTA`, `CAPISTA`, `TRADUTOR`), com CRUD administrativo (`admin`) e consulta pública (`@PermitAll`). |
-| **RN-CAT-09** | **Definida (a implementar)** | **Exposição de vitrine em `Edicao`**: `EdicaoResponseDTO` deve expor `estoque` e `nomeImagem` para exibição na loja, e `PUT /edicoes/{id}` deve permitir atualizar esses campos, validando a existência de todas as FKs. |
+| **RN-CAT-09** | **Definida (a implementar)** | **Exposição de vitrine em `Edicao`**: `EdicaoResponseDTO` deve expor `estoque` para exibição na loja, e `PUT /edicoes/{id}` deve permitir atualizar `estoque` e validar a existência de todas as FKs. O campo `nomeImagem` será desativado na Fase 1B até a adoção do ID de imagem via SeaweedFS (`RN-CAT-12`). |
 | **RN-CAT-10** | **Definida (a implementar)** | **Datas de publicação em `Colecao`**: quando `dataFimPublicacao` for informada, não pode ser anterior a `dataInicioPublicacao`; `isCompleta` é derivado de `dataFimPublicacao != null`. |
 | **RN-CAT-11** | **Definida (a implementar)** | **Validação e unicidade de CNPJ**: `Editora.cnpj` deve ser validado e único entre editoras ativas. |
-| **RN-CAT-12** | **Definida (futuro — caminho pavimentado)** | **Armazenamento de imagens (SeaweedFS S3 + WebP)**: futuramente as capas serão armazenadas em um container S3 local (**SeaweedFS**) no Docker, recebendo imagens convertidas para **WebP** pelo frontend. A camada de mídia deve ser abstraída por interface (`ImagemStorageService`) e diretório configurável para facilitar essa migração sem acoplamento ao filesystem local. |
+| **RN-CAT-12** | **Backlog futuro** | **Módulo de imagens (SeaweedFS S3 + WebP)**: o `ImagemResource` local foi desativado na Fase 0 e o campo `nomeImagem` será removido na Fase 1B. Em fase futura, as capas serão armazenadas em um container S3 local (**SeaweedFS**) no Docker, recebendo imagens convertidas para **WebP** pelo frontend e salvando apenas o **ID/chave da imagem** retornado pelo S3 no `Produto`. |
 
 ---
 
@@ -255,7 +255,6 @@ stateDiagram-v2
 | `/editoras` | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
 | `/colecoes` | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
 | `/quadrinistas` | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
-| `/imagens` | `GET /{nomeArquivo}` | — | — |
 | `/usuarios` | `POST /` | `GET /me` | `GET /`, `GET /{id}`, `GET /nome/{nome}`, `GET /login/{login}`, `GET /email/{email}`, `DELETE /{id}` |
 | `/enderecos` | — | `GET /me`, `GET /{id}`*, `GET /usuario/{usuarioId}`*, `POST /`, `PUT /{id}`* | `GET /` |
 | `/pedidos` | — | `GET /me`, `GET /{id}`*, `POST /` | `GET /` |
