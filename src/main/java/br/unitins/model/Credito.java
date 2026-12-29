@@ -1,13 +1,19 @@
 package br.unitins.model;
 
+import br.unitins.converter.FuncaoCreditoConverter;
+import br.unitins.model.enums.FuncaoCredito;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "tb_credito")
+@Table(
+        name = "tb_credito",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"quadrinho_id", "quadrinista_id", "codigo_funcao"})
+)
 public class Credito extends BaseEntity {
 
-    @Column(nullable = false)
-    private String funcao; // TODO: evoluir para um enum
+    @Column(name = "codigo_funcao", nullable = false)
+    @Convert(converter = FuncaoCreditoConverter.class)
+    private FuncaoCredito funcao;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "quadrinho_id", nullable = false)
@@ -20,11 +26,11 @@ public class Credito extends BaseEntity {
     public Credito() {
     }
 
-    public String getFuncao() {
+    public FuncaoCredito getFuncao() {
         return funcao;
     }
 
-    public void setFuncao(String funcao) {
+    public void setFuncao(FuncaoCredito funcao) {
         this.funcao = funcao;
     }
 
@@ -38,5 +44,9 @@ public class Credito extends BaseEntity {
 
     public Quadrinista getQuadrinista() {
         return quadrinista;
+    }
+
+    public void setQuadrinista(Quadrinista quadrinista) {
+        this.quadrinista = quadrinista;
     }
 }

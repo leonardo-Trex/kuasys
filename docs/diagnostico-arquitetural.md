@@ -26,15 +26,10 @@
 1. ~~`ColecaoUpdateDTO` órfão~~ *(resolvido na Fase 1B — removido)*.
 2. ~~Assimetria em `EdicaoCreateDTO` vs. `EdicaoResponseDTO`~~ *(resolvido na Fase 1B — `nome` unificado, `nomeImagem` removido temporariamente, `estoque` exposto e `tipoCapaId` redundante removido)*.
 3. ~~Inconsistência em `PedidoResponseDTO`~~ *(resolvido na Fase 1B — `usuarioId` como `Long`, `StatusPedido` tipado e lista `itens` via `ItemPedidoResponseDTO`)*.
-4. ~~Omissões em `ColecaoResponseDTO` e `EnderecoResponseDTO`~~ *(resolvido na Fase 1B — `editora`/`completa` e `principal` expostos)*. Ainda pendente na Fase 2: `CreditoResponseDTO` (hoje contém apenas `String funcao`).
-5. **Código inacabado ainda pendente (Fase 2)**:
-   - ~~`PedidoService.finalizarCompra` e `UsuarioServiceImpl.update`~~ *(removidos na Fase 1B)*.
-   - `CreditoServiceImpl.java` e `CarrinhoRepository.java` estão 100% comentados (serão reimplementados na Fase 2: `Credito` com `FuncaoCredito` e `Carrinho` em Redis).
-   - `Pedido.tokenSessao` existe na tabela `tb_pedido` (será removido na Fase 2 com o carrinho autenticado no Redis).
-   - `Usuario.perfil` é `@Transient` e sem setter (sempre `null`).
+4. ~~Omissões em `ColecaoResponseDTO`, `EnderecoResponseDTO` e `CreditoResponseDTO`~~ *(resolvidas nas Fases 1B e 2C — `CreditoResponseDTO` agora retorna `id`, `FuncaoCredito`, `quadrinho` e `quadrinista`)*.
+5. ~~Código inacabado (`finalizarCompra`, `UsuarioServiceImpl.update`, `CarrinhoRepository`, `Pedido.tokenSessao`, `CreditoServiceImpl`)~~ *(todos resolvidos até a Fase 2C)*. Apenas `Usuario.perfil` permanece `@Transient` (papéis geridos no Keycloak).
 6. ~~Divergência no domínio `Pedido` × `Endereco`~~ *(resolvido na Fase 2A — `@Embeddable EnderecoEntrega` como snapshot imutável no `Pedido`)*.
-7. **Redundância estrutural em `Edicao` × `Colecao` × `Editora`** *(previsto na Fase 2)*:
-   - Ainda pendente validar `edicao.editora == colecao.editora` quando `colecao` é informada (`RN-CAT-07`).
+7. ~~Redundância estrutural sem validação em `Edicao` × `Colecao` × `Editora`~~ *(resolvido na Fase 2C — `EdicaoServiceImpl` valida `edicao.editora == colecao.editora`)*.
 
 ---
 
@@ -76,20 +71,6 @@
 
 ---
 
-## 4. Divergências de `classDiagram.plantuml` vs. Código Atual
+## 4. Diagrama de Classes (`classDiagram.plantuml`)
 
-O arquivo [`classDiagram.plantuml`](../classDiagram.plantuml) na raiz foi mantido intacto conforme decidido, mas diverge do código atual nos seguintes pontos:
-
-| Elemento no `classDiagram.plantuml` | Estado Real no Código |
-|---|---|
-| Classe `Pessoa` | Renomeada para `Quadrinista` (`tb_quadrinista`). |
-| `StatusPedido.PAGAMENTO_PENDENTE` | Substituído por `PENDENTE` e `AGUARDANDO_PAGAMENTO`. |
-| `Edicao.dataPublicacao: LocalDateTime` | Tipado como `LocalDate`. |
-| `Colecao.dataInicioPublicacao` / `dataFimPublicacao: LocalDateTime` | Tipados como `LocalDate`. |
-| `Colecao.isCompleta: Boolean` | Não implementado na entidade nem no DTO. |
-| `Usuario "1" -- "1..*" Perfil` | `Usuario.perfil` é campo único `@Transient`; roles são geridas no Keycloak. |
-| `Credito.papel: String` | Atributo chamado `funcao`. |
-| `Usuario.isAtivo: Boolean` | Atributo chamado `ativo`. |
-| `BaseEntity.preencherDataCadastro()` | Substituído por `@CreationTimestamp` / `@UpdateTimestamp` (também possui `dataAtualizacao`). |
-| `Produto.nomeImagem` | Presente em `Produto.java`, ausente no diagrama. |
-| `Edicao` → `Editora` | FK direta `editora_id` existe em `Edicao.java`, ausente no diagrama. |
+O arquivo [`classDiagram.plantuml`](../classDiagram.plantuml) foi atualizado na **Fase 2C** para refletir fielmente o modelo consolidado (incluindo `BaseEntity.version`, `Quadrinista`, `FuncaoCredito`, `Credito`, `StatusPedido`, `Produto` sem `nomeImagem`, `EnderecoEntrega`, `Edicao` com `LocalDate` e FK para `Editora`/`Colecao`, e `Carrinho` em Redis).

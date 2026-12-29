@@ -24,78 +24,106 @@ enum TipoCapa {
 }
 
 enum StatusPedido {
-    PAGAMENTO_PENDENTE
-    PAGO
-    ENVIADO
-    ENTREGUE
-    CANCELADO
+  PENDENTE
+  AGUARDANDO_PAGAMENTO
+  PAGO
+  ENVIADO
+  ENTREGUE
+  CANCELADO
+}
+
+enum FuncaoCredito {
+  ROTEIRISTA
+  DESENHISTA
+  ARTE_FINALISTA
+  COLORISTA
+  LETRISTA
+  CAPISTA
+  TRADUTOR
 }
 
 enum Perfil {
-    ADMIN
-    USUARIO
+  ADMIN
+  USUARIO
 }
 
 ' =====================
 ' CLASSES
 ' =====================
 
-abstract class BaseEntity << geral >>{
-    - id: Long
-    - dataCadastro: LocalDateTime
-    - preencherDataCadastro(): void
+abstract class BaseEntity << MappedSuperclass >> {
+  - id: Long
+  - dataCadastro: LocalDateTime
+  - dataAtualizacao: LocalDateTime
+  - version: Long
 }
 
 abstract class Produto {
+  - nome: String
   - descricao: String
   - preco: BigDecimal
-  - nome: String
   - estoque: Integer
+  + baixarEstoque(quantidade: int): void
+  + estornarEstoque(quantidade: int): void
 }
-
-
 
 class Usuario {
-    - keycloakId: String
-    - nome: String
-    - email:    String
-    - cpf:  String
-    - telefone:  String
-    - isAtivo:  Boolean
-}
-
-'class WishList {
-'
-'}
-
-class Pedido {
-    - tokenSessao: String
-    - dataPedido: LocalDateTime
-    - valorTotal: BigDecimal
-}
-
-class ItemPedido {
-    - quantidade: Integer
-    - precoUnitário: BigDecimal
+  - keycloakId: String
+  - nome: String
+  - email: String
+  - cpf: String
+  - telefone: String
+  - ativo: Boolean
 }
 
 class Endereco {
-    - cep: String
-    - logradouro: String
-    - numero: String
-    - complemento: String
-    - bairro: String
-    - cidade: String
-    - estado: String
-    - isPrincipal: Boolean
+  - logradouro: String
+  - numero: String
+  - complemento: String
+  - bairro: String
+  - cidade: String
+  - estado: String
+  - cep: String
+  - principal: Boolean
+}
+
+class EnderecoEntrega << Embeddable >> {
+  - logradouro: String
+  - numero: String
+  - complemento: String
+  - bairro: String
+  - cidade: String
+  - estado: String
+  - cep: String
+}
+
+class Pedido {
+  - dataPedido: LocalDateTime
+  - statusPedido: StatusPedido
+  - valorTotal: BigDecimal
+  + calcularTotal(): void
+  + avancarStatus(novoStatus: StatusPedido): void
+  + cancelar(isAdmin: boolean): void
+}
+
+class ItemPedido {
+  - quantidade: Integer
+  - precoUnitario: BigDecimal
+  + calcularSubTotal(): BigDecimal
+}
+
+class Carrinho << Redis Hash >> {
+  - key: "carrinho:{keycloakId}"
+  - itens: Map<Long, Integer>
+  - ttl: 30 dias
 }
 
 class Edicao {
-  - numero: int
-  - dataPublicacao: LocalDateTime
+  - numero: Integer
+  - dataPublicacao: LocalDate
   - isbn: String
+  - tiragem: Integer
   - tipoCapa: TipoCapa
-  - tiragem: int
   - dimensoes: String
 }
 
@@ -108,10 +136,9 @@ class Quadrinho {
 class Colecao {
   - nome: String
   - descricao: String
-  - dataInicioPublicacao: LocalDateTime
-  - dataFimPublicacao: LocalDateTime
-'  Esse cara aqui pode ser calculado, se dataFimPublicação == null
-  - isCompleta: Boolean
+  - dataInicioPublicacao: LocalDate
+  - dataFimPublicacao: LocalDate
+  + isCompleta(): boolean
 }
 
 class Editora {
@@ -119,55 +146,67 @@ class Editora {
   - cnpj: String
 }
 
-class Pessoa {
+class Quadrinista {
   - nome: String
   - nacionalidade: String
-  - dataNascimento: Date
+  - dataNascimento: LocalDate
 }
 
 class Credito {
-  - papel: String
+  - funcao: FuncaoCredito
 }
 
 ' =====================
 ' RELACIONAMENTOS
 ' =====================
 
+BaseEntity <|-- Produto
+BaseEntity <|-- Usuario
+BaseEntity <|-- Endereco
+BaseEntity <|-- Pedido
+BaseEntity <|-- ItemPedido
+BaseEntity <|-- Quadrinho
+BaseEntity <|-- Colecao
+BaseEntity <|-- Editora
+BaseEntity <|-- Quadrinista
+BaseEntity <|-- Credito
+
 Produto <|-- Edicao
 
-Quadrinho "1" -down- "1..*" Edicao
-Quadrinho "1" *-- "1..*" Credito
-Pessoa "1" -- "0..*" Credito
+Quadrinho "1" -down- "0..*" Edicao
+Quadrinho "1" *-- "0..*" Credito
+Quadrinista "1" -- "0..*" Credito
 
 Editora "1" -right- "0..*" Colecao
+Editora "1" -- "0..*" Edicao
+Colecao "0..1" o-right- "0..*" Edicao
 
-Colecao "1" o-right- "0..*" Edicao
+Pedido "1" *-- "1..*" ItemPedido
+Pedido "1" *-- "1" EnderecoEntrega
+Pedido "0..*" -- "1" Usuario
+ItemPedido "0..*" -- "1" Produto
 
-Pedido "1" --* "1..*" ItemPedido
-
-Pedido "1..*" --* "1" StatusPedido
-Pedido "1" *-right- "1" Usuario
-
-Usuario "1" -- "0..*" Endereco
-Usuario "1" -- "1..*" Perfil
+Usuario "1" *-- "0..*" Endereco
+Usuario "1" -- "0..1" Carrinho
 
 Edicao -- TipoCapa
 Quadrinho -- GeneroQuadrinho
-
-ItemPedido -- Produto
-
-' WishList -- Usuario
-' WishList -- Produto
+Credito -- FuncaoCredito
+Pedido -- StatusPedido
+Usuario ..> Perfil : roles no Keycloak
 
 ' ======================
 '         NOTAS
 ' ======================
 
-note "Todas as classes do model herdam\ndessa aqui" as N1
-note "Edição não herda dessa classe\n(Ela já herda produto)" as N2
+note right of Colecao
+  Quando uma Edicao pertence a uma Colecao,
+  edicao.editora deve coincidir com colecao.editora.
+end note
 
-N1 .. BaseEntity
-N2 .. BaseEntity
-
+note right of Carrinho
+  Persistido no Redis (AOF/RDB) por keycloakId.
+  Preços e estoques resolvidos no PostgreSQL.
+end note
 
 @enduml

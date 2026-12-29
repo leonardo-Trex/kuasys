@@ -8,13 +8,13 @@ Este diretório concentra a documentação operacional voltada a LLMs e agentes 
 
 - **Linguagem / Runtime**: Java 25 (`maven.compiler.release=25`)
 - **Framework**: Quarkus `3.34.1` (`quarkus-rest`, `quarkus-rest-jackson`, `quarkus-hibernate-orm-panache`, `quarkus-hibernate-validator`)
-- **Banco de Dados**: PostgreSQL (via Docker Compose em dev; porta `5432` para app, `5433` para Keycloak)
+- **Banco de Dados e Cache**: PostgreSQL (portas `5432` app / `5433` Keycloak) e **Redis 7** (porta `6379`, carrinho de compras persistente) via Docker Compose
 - **Identidade e Segurança**: Keycloak (`kuasys-realm`, porta `8080`) + `quarkus-oidc` + `quarkus-keycloak-admin-rest-client`
 - **Mapeamento DTO ↔ Entidade**: MapStruct `1.6.3` (**sem Lombok** — todas as entidades/enums usam getters, setters e construtores explícitos; DTOs são Java `record`)
 - **Porta HTTP da API**: `8081` (`quarkus.http.port=8081`)
 
 ### Organização dos Pacotes (`src/main/java/br/unitins/`)
-- `resource/` — Endpoints Jakarta REST (8 Resources ativos; `ImagemResource` desativado até futura migração para SeaweedFS)
+- `resource/` — Endpoints Jakarta REST (10 Resources ativos: catálogo + `Credito`, `Usuario`, `Endereco`, `Pedido` e `Carrinho`)
 - `service/` e `service/interfaces/` — Regras de negócio e orquestração transacional
 - `repository/` — Repositórios Panache (`PanacheRepository`)
 - `model/` e `model/enums/` — Entidades JPA (herdam de `BaseEntity`) e enums de domínio
@@ -50,6 +50,6 @@ Este diretório concentra a documentação operacional voltada a LLMs e agentes 
 
 ## 4. Armadilhas Conhecidas (Não Introduzir Regressões)
 
-Antes de alterar áreas sensíveis, considere os itens ainda pendentes catalogados em [`docs/diagnostico-arquitetural.md`](../docs/diagnostico-arquitetural.md) e [`docs/seguranca.md`](../docs/seguranca.md):
-- Carrinho persistente no Redis (`Fase 2B`) e módulo `Credito` + validação `Edicao.editora == Colecao.editora` (`Fase 2C`).
-- `classDiagram.plantuml` na raiz está desatualizado em relação às entidades reais (será atualizado na Fase 2C).
+Antes de alterar áreas sensíveis, considere os próximos passos no [`docs/roadmap-evolucao.md`](../docs/roadmap-evolucao.md):
+- **Fase 3**: paginação/filtros em listagens `GET`, mitigação de N+1 (`@EntityGraph`/projeções), migração de schema com Flyway/Liquibase e refinamento de domínio rico.
+- **Fase 4 / Backlog**: testes de repositório/mappers, observabilidade, CORS/rate limiting, BFF (`application-type=hybrid`), soft delete global (`BaseEntity.ativo`) e mídia S3 (SeaweedFS + WebP).

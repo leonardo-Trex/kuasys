@@ -140,7 +140,7 @@ class OwnershipEndpointTest {
                 .body("usuarioId", equalTo(1))
                 .body("statusPedido", equalTo("PENDENTE"))
                 .body("valorTotal", equalTo(50.00f))
-                .body("enderecoEntrega.logradouro", equalTo("Rua do João"))
+                .body("enderecoEntrega.logradouro", equalTo("Rua Atualizada"))
                 .body("itens", hasSize(1))
                 .body("itens[0].produtoNome", equalTo("Watchmen #1"))
                 .body("itens[0].subTotal", equalTo(50.00f));

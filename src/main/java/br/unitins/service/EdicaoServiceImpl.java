@@ -20,6 +20,7 @@ import jakarta.transaction.Transactional;
 import jakarta.ws.rs.NotFoundException;
 
 import java.util.List;
+import java.util.Objects;
 
 @ApplicationScoped
 public class EdicaoServiceImpl implements EdicaoService {
@@ -74,6 +75,7 @@ public class EdicaoServiceImpl implements EdicaoService {
         Editora editora = resolveEditora(dto.editoraId());
         Quadrinho quadrinho = resolveQuadrinho(dto.quadrinhoId());
         Colecao colecao = resolveColecaoOpcional(dto.colecaoId());
+        validarConsistenciaEditoraColecao(editora, colecao);
 
         Edicao edicao = mapper.toEntity(dto);
         edicao.setTipoCapa(tipoCapa);
@@ -97,6 +99,7 @@ public class EdicaoServiceImpl implements EdicaoService {
         Editora editora = resolveEditora(dto.editoraId());
         Quadrinho quadrinho = resolveQuadrinho(dto.quadrinhoId());
         Colecao colecao = resolveColecaoOpcional(dto.colecaoId());
+        validarConsistenciaEditoraColecao(editora, colecao);
 
         e.setNome(dto.nome());
         e.setDescricao(dto.descricao());
@@ -155,6 +158,15 @@ public class EdicaoServiceImpl implements EdicaoService {
             throw new NotFoundException("Coleção não encontrada.");
         }
         return colecao;
+    }
+
+    private void validarConsistenciaEditoraColecao(Editora editora, Colecao colecao) {
+        if (colecao == null) {
+            return;
+        }
+        if (colecao.getEditora() == null || !Objects.equals(colecao.getEditora().getId(), editora.getId())) {
+            throw new ValidationException("A editora da edição deve ser a mesma editora da coleção informada.");
+        }
     }
 
 }

@@ -93,10 +93,10 @@ VALUES (CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, '32432', 'Fantasia'),
 --===================================================================================================================================================================
 --=                                                                        CREDITO!                                                                                 =
 --===================================================================================================================================================================
-INSERT INTO tb_credito (data_atualizacao, data_cadastro, quadrinho_id, quadrinista_id, funcao)
-VALUES (CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, 1, 'Roteirista'),
-       (CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, 3, 'Colorista'),
-       (CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 2, 2, 'Desenhista');
+INSERT INTO tb_credito (data_atualizacao, data_cadastro, quadrinho_id, quadrinista_id, codigo_funcao)
+VALUES (CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, 1, 1),
+       (CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, 3, 4),
+       (CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 2, 2, 2);
 
 --===================================================================================================================================================================
 --=                                                                        USUÁRIO!                                                                                 =

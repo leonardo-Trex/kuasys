@@ -139,7 +139,7 @@ erDiagram
 | `TipoCapa` | `1: Brochura`, `2: Capa Dura`, `3: Especial`, `4: Luxo` | Persistido via `TipoCapaConverter` (`@Converter(autoApply = true)`). |
 | `StatusPedido` | `1: Pendente`, `2: Aguardando Pagamento`, `3: Pago`, `4: Enviado`, `5: Entregue`, `6: Cancelado` | Conversor `StatusPedidoConverter` sem `@Converter` (ver diagnóstico). |
 | `Perfil` | `1: Admin -> role "admin"`, `2: usuario -> role "user"` | `@Transient` em `Usuario`; autorização efetiva vive nas roles do Keycloak. |
-| `FuncaoCredito` *(a implementar)* | `1: Roteirista`, `2: Desenhista`, `3: Arte-finalista`, `4: Colorista`, `5: Letrista`, `6: Capista`, `7: Tradutor` | Substituirá o campo texto livre `Credito.funcao`. |
+| `FuncaoCredito` | `1: Roteirista`, `2: Desenhista`, `3: Arte-finalista`, `4: Colorista`, `5: Letrista`, `6: Capista`, `7: Tradutor` | Persistido via `FuncaoCreditoConverter` (`@Converter(autoApply = true)`). |
 
 ---
 
@@ -165,8 +165,8 @@ erDiagram
 | **RN-CAT-04** | **Implementada** | **Unicidade de ISBN**: `Edicao.isbn` possui restrição `UNIQUE` e `NOT NULL` em banco (`length = 20`). |
 | **RN-CAT-05** | **Desativada na Fase 0** | **Entrega local de imagens (`ImagemResource`)**: removida da API na Fase 0 até a adoção do SeaweedFS (S3) + WebP em fase futura (`RN-CAT-12`). |
 | **RN-CAT-06** | **Implementada** | **Encapsulamento de coleções de domínio**: listas de agregados (`Colecao.edicoes`, `Editora.colecoes`, `Quadrinho.edicoes`, `Quadrinho.creditos`) são expostas somente leitura (`Collections.unmodifiableList`) com métodos `add*`/`remove*` que sincronizam os dois lados do relacionamento. |
-| **RN-CAT-07** | **Definida (a implementar)** | **Consistência `Edicao` × `Colecao` × `Editora`**: o vínculo de `Edicao` com `Colecao` é **opcional** (permitindo edições avulsas / *one-shots*). Quando `colecao` é informada, `edicao.editora` **deve obrigatoriamente coincidir** com `colecao.editora`. |
-| **RN-CAT-08** | **Definida (a implementar)** | **Módulo de Créditos Autorais**: `Credito` vincula `Quadrinho` e `Quadrinista` usando o enum `FuncaoCredito` (`ROTEIRISTA`, `DESENHISTA`, `ARTE_FINALISTA`, `COLORISTA`, `LETRISTA`, `CAPISTA`, `TRADUTOR`), com CRUD administrativo (`admin`) e consulta pública (`@PermitAll`). |
+| **RN-CAT-07** | **Implementada** | **Consistência `Edicao` × `Colecao` × `Editora`**: o vínculo de `Edicao` com `Colecao` é **opcional** (permitindo edições avulsas / *one-shots*). Quando `colecao` é informada, `edicao.editora` **deve obrigatoriamente coincidir** com `colecao.editora` (`ValidationException` -> `400`). |
+| **RN-CAT-08** | **Implementada** | **Módulo de Créditos Autorais**: `Credito` vincula `Quadrinho` e `Quadrinista` usando `FuncaoCredito` (`ROTEIRISTA`, `DESENHISTA`, `ARTE_FINALISTA`, `COLORISTA`, `LETRISTA`, `CAPISTA`, `TRADUTOR`), com unicidade por `(quadrinho, quadrinista, funcao)`, CRUD administrativo (`admin`) e consultas públicas (`@PermitAll`) em `/creditos`. |
 | **RN-CAT-09** | **Implementada** | **Exposição de vitrine em `Edicao`**: `EdicaoResponseDTO` expõe `estoque` e `TipoCapa` tipado, `PUT /edicoes/{id}` atualiza `estoque` e valida todas as FKs. `nomeImagem` foi removido na Fase 1B até a adoção do ID de imagem via SeaweedFS (`RN-CAT-12`). |
 | **RN-CAT-10** | **Implementada** | **Datas de publicação em `Colecao`**: quando `dataFimPublicacao` é informada, não pode ser anterior a `dataInicioPublicacao`; `completa` é derivado de `dataFimPublicacao != null` e exposto em `ColecaoResponseDTO` junto com `editora`. |
 | **RN-CAT-11** | **Definida (a implementar)** | **Validação e unicidade de CNPJ**: `Editora.cnpj` deve ser validado e único entre editoras ativas. |
@@ -206,10 +206,10 @@ erDiagram
 
 | Código | Status | Regra |
 |---|---|---|
-| **RN-CAR-01** | **Definida (a implementar)** | **Carrinho persistente e multi-dispositivo no Redis (`/carrinho`)**: o carrinho é armazenado no **Redis** (com persistência em disco via AOF/RDB) exclusivamente para usuários autenticados (`user` e `admin`), indexado pela identidade do usuário do JWT (ex.: chave `carrinho:{keycloakId}`). Qualquer alteração feita em um dispositivo (ex.: PC) fica imediatamente sincronizada e disponível em outros dispositivos (ex.: celular). Não haverá carrinho anônimo por `tokenSessao` (campo `Pedido.tokenSessao` será removido). |
-| **RN-CAR-02** | **Definida (a implementar)** | **Itens do carrinho e consistência com o catálogo**: permite adicionar `Edicao` (somando quantidade se o item já estiver no carrinho), atualizar quantidade (`> 0`), remover item e limpar o carrinho. O Redis armazena apenas referências e quantidades (`edicaoId` + `quantidade`), enquanto **preço vigente, disponibilidade e status `ativo` são sempre consultados no PostgreSQL** na leitura e no checkout (evitando divergência de preços em cache). |
-| **RN-CAR-03** | **Definida (a implementar)** | **Política de retenção (TTL de 30 dias)**: o carrinho deve sobreviver a reinicializações do Redis (persistência AOF/RDB habilitada) e possui **TTL de 30 dias** de inatividade, renovado automaticamente a cada interação do usuário (adicionar, atualizar ou remover item). |
-| **RN-CAR-04** | **Definida (a implementar)** | **Conversão em pedido (checkout)**: ao finalizar o carrinho, seus itens são convertidos em um `Pedido` persistido no PostgreSQL (aplicando todas as regras de `RN-PED`, incluindo snapshot de endereço e baixa de estoque) e a chave do carrinho no Redis é removida após a confirmação da transação. |
+| **RN-CAR-01** | **Implementada** | **Carrinho persistente e multi-dispositivo no Redis (`/carrinho`)**: o carrinho é armazenado no **Redis** (`redis:7-alpine` com persistência AOF/RDB) exclusivamente para usuários autenticados (`user` e `admin`), em estrutura Hash indexada por `carrinho:{keycloakId}`. Qualquer alteração feita em um dispositivo fica imediatamente sincronizada em outros dispositivos. `Pedido.tokenSessao` foi removido. |
+| **RN-CAR-02** | **Implementada** | **Itens do carrinho e consistência com o catálogo**: permite adicionar `Edicao` (somando quantidade existente), atualizar quantidade (`> 0`), remover item e limpar o carrinho. O Redis armazena apenas `edicaoId` e `quantidade`, enquanto **preço vigente e estoque** são sempre consultados no PostgreSQL em tempo real (removendo automaticamente referências órfãs). |
+| **RN-CAR-03** | **Implementada** | **Política de retenção (TTL de 30 dias)**: o carrinho sobrevive a reinicializações do Redis (AOF/RDB + volume `redis-data`) e possui **TTL de 30 dias**, renovado automaticamente a cada interação. |
+| **RN-CAR-04** | **Implementada** | **Conversão em pedido (checkout)**: `POST /carrinho/checkout` converte os itens do carrinho em um `Pedido` via `PedidoService.createPedido(...)` (aplicando ownership de `enderecoId`, snapshot `EnderecoEntrega` e baixa atômica de estoque) e limpa a chave Redis somente após confirmação da transação. |
 
 ---
 
@@ -255,9 +255,11 @@ stateDiagram-v2
 | `/editoras` | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
 | `/colecoes` | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
 | `/quadrinistas` | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
+| `/creditos` | `GET /`, `GET /{id}`, `GET /quadrinho/{quadrinhoId}`, `GET /quadrinista/{quadrinistaId}`, `GET /funcao/{funcao}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
 | `/usuarios` | `POST /` | `GET /me` | `GET /`, `GET /{id}`, `GET /nome/{nome}`, `GET /email/{email}`, `DELETE /{id}` |
 | `/enderecos` | — | `GET /me`, `GET /{id}`*, `GET /usuario/{usuarioId}`*, `POST /`, `PUT /{id}`*, `PATCH /{id}/principal`*, `DELETE /{id}`* | `GET /` |
 | `/pedidos` | — | `GET /me`, `GET /{id}`*, `POST /`, `PATCH /{id}/cancelar`* | `GET /`, `PATCH /{id}/status` |
+| `/carrinho` | — | `GET /`, `POST /itens`, `PUT /itens/{edicaoId}`, `DELETE /itens/{edicaoId}`, `DELETE /`, `POST /checkout` | — |
 
 *\* Sujeitos à validação de propriedade (ownership / anti-IDOR): `user` só acessa os próprios registros; `admin` possui acesso administrativo.*
 

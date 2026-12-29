@@ -82,6 +82,15 @@ class ValidationAndErrorHandlingTest {
                 .body("errors.preco", notNullValue())
                 .body("errors.isbn", notNullValue())
                 .body("errors.estoque", notNullValue());
+
+        given().contentType(ContentType.JSON)
+                .body("{}")
+                .when().post("/creditos")
+                .then()
+                .statusCode(400)
+                .body("errors.funcao", notNullValue())
+                .body("errors.quadrinhoId", notNullValue())
+                .body("errors.quadrinistaId", notNullValue());
     }
 
     @Test
@@ -105,6 +114,23 @@ class ValidationAndErrorHandlingTest {
                 .then()
                 .statusCode(400)
                 .body("status", equalTo(400))
+                .body("errors.enderecoId", notNullValue());
+
+        given().contentType(ContentType.JSON)
+                .body("""
+                        {"edicaoId":0,"quantidade":0}
+                        """)
+                .when().post("/carrinho/itens")
+                .then()
+                .statusCode(400)
+                .body("errors.edicaoId", notNullValue())
+                .body("errors.quantidade", notNullValue());
+
+        given().contentType(ContentType.JSON)
+                .body("{}")
+                .when().post("/carrinho/checkout")
+                .then()
+                .statusCode(400)
                 .body("errors.enderecoId", notNullValue());
     }
 

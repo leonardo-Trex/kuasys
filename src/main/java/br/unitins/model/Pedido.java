@@ -20,10 +20,6 @@ public class Pedido extends BaseEntity {
     @JoinColumn(name = "usuario_id")
     private Usuario usuario;
 
-    // TODO: remover na Fase 2B com a introdução do carrinho autenticado no Redis
-    @Column(name = "token_sessao")
-    private String tokenSessao;
-
     @Column(name = "data_pedido", nullable = false)
     private LocalDateTime dataPedido = LocalDateTime.now();
 
@@ -54,10 +50,6 @@ public class Pedido extends BaseEntity {
 
     public Usuario getUsuario() {
         return usuario;
-    }
-
-    public String getTokenSessao() {
-        return tokenSessao;
     }
 
     public LocalDateTime getDataPedido() {

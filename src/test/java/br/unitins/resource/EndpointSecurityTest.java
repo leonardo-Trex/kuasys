@@ -2,7 +2,9 @@ package br.unitins.resource;
 
 import br.unitins.model.enums.Perfil;
 import br.unitins.security.Roles;
+import br.unitins.service.interfaces.CarrinhoService;
 import br.unitins.service.interfaces.ColecaoService;
+import br.unitins.service.interfaces.CreditoService;
 import br.unitins.service.interfaces.EdicaoService;
 import br.unitins.service.interfaces.EditoraService;
 import br.unitins.service.interfaces.EnderecoService;
@@ -49,6 +51,10 @@ class EndpointSecurityTest {
             {"nome":"Alan Moore","nacionalidade":"Britânico","dataNascimento":"1953-11-18"}
             """;
 
+    private static final String CREDITO_JSON = """
+            {"funcao":"ROTEIRISTA","quadrinhoId":1,"quadrinistaId":1}
+            """;
+
     private static final String USUARIO_JSON = """
             {"nome":"João Silva","email":"joao@email.com","cpf":"529.982.247-25","telefone":"(63) 99999-0000","senha":"SenhaForte123"}
             """;
@@ -63,6 +69,18 @@ class EndpointSecurityTest {
 
     private static final String PEDIDO_STATUS_JSON = """
             {"status":"AGUARDANDO_PAGAMENTO"}
+            """;
+
+    private static final String CARRINHO_ITEM_JSON = """
+            {"edicaoId":1,"quantidade":2}
+            """;
+
+    private static final String CARRINHO_UPDATE_JSON = """
+            {"quantidade":3}
+            """;
+
+    private static final String CARRINHO_CHECKOUT_JSON = """
+            {"enderecoId":1}
             """;
 
     @InjectMock
@@ -81,6 +99,9 @@ class EndpointSecurityTest {
     QuadrinistaService quadrinistaService;
 
     @InjectMock
+    CreditoService creditoService;
+
+    @InjectMock
     UsuarioService usuarioService;
 
     @InjectMock
@@ -88,6 +109,9 @@ class EndpointSecurityTest {
 
     @InjectMock
     PedidoService pedidoService;
+
+    @InjectMock
+    CarrinhoService carrinhoService;
 
     @BeforeEach
     void setupMocks() {
@@ -97,6 +121,11 @@ class EndpointSecurityTest {
         when(editoraService.findAll()).thenReturn(List.of());
         when(colecaoService.findAll()).thenReturn(List.of());
         when(quadrinistaService.findAll()).thenReturn(List.of());
+        when(creditoService.findAll()).thenReturn(List.of());
+        when(creditoService.findByQuadrinhoId(anyLong())).thenReturn(List.of());
+        when(creditoService.findByQuadrinistaId(anyLong())).thenReturn(List.of());
+        when(creditoService.findByFuncao(any())).thenReturn(List.of());
+        when(creditoService.create(any())).thenReturn(null);
         when(usuarioService.findAll()).thenReturn(List.of());
         when(usuarioService.findByNome(anyString())).thenReturn(List.of());
         when(enderecoService.findAll()).thenReturn(List.of());
@@ -133,6 +162,11 @@ class EndpointSecurityTest {
         given().when().get("/colecoes/1").then().statusCode(200);
         given().when().get("/quadrinistas").then().statusCode(200);
         given().when().get("/quadrinistas/1").then().statusCode(200);
+        given().when().get("/creditos").then().statusCode(200);
+        given().when().get("/creditos/1").then().statusCode(200);
+        given().when().get("/creditos/quadrinho/1").then().statusCode(200);
+        given().when().get("/creditos/quadrinista/1").then().statusCode(200);
+        given().when().get("/creditos/funcao/ROTEIRISTA").then().statusCode(200);
 
         // Chaves PEM removidas de META-INF/resources não devem ser servidas via HTTP
         given().when().get("/private.pem").then().statusCode(404);
@@ -166,6 +200,10 @@ class EndpointSecurityTest {
         given().contentType(ContentType.JSON).body("{}").when().put("/quadrinistas/1").then().statusCode(401);
         given().when().delete("/quadrinistas/1").then().statusCode(401);
 
+        given().contentType(ContentType.JSON).body("{}").when().post("/creditos").then().statusCode(401);
+        given().contentType(ContentType.JSON).body("{}").when().put("/creditos/1").then().statusCode(401);
+        given().when().delete("/creditos/1").then().statusCode(401);
+
         given().when().get("/usuarios").then().statusCode(401);
         given().when().get("/usuarios/me").then().statusCode(401);
         given().when().get("/usuarios/1").then().statusCode(401);
@@ -188,6 +226,13 @@ class EndpointSecurityTest {
         given().contentType(ContentType.JSON).body("{}").when().post("/pedidos").then().statusCode(401);
         given().contentType(ContentType.JSON).body("{}").when().patch("/pedidos/1/status").then().statusCode(401);
         given().when().patch("/pedidos/1/cancelar").then().statusCode(401);
+
+        given().when().get("/carrinho").then().statusCode(401);
+        given().contentType(ContentType.JSON).body("{}").when().post("/carrinho/itens").then().statusCode(401);
+        given().contentType(ContentType.JSON).body("{}").when().put("/carrinho/itens/1").then().statusCode(401);
+        given().when().delete("/carrinho/itens/1").then().statusCode(401);
+        given().when().delete("/carrinho").then().statusCode(401);
+        given().contentType(ContentType.JSON).body("{}").when().post("/carrinho/checkout").then().statusCode(401);
     }
 
     @Test
@@ -212,6 +257,13 @@ class EndpointSecurityTest {
         given().when().get("/pedidos/1").then().statusCode(200);
         given().contentType(ContentType.JSON).body(PEDIDO_JSON).when().post("/pedidos").then().statusCode(201);
         given().when().patch("/pedidos/1/cancelar").then().statusCode(200);
+
+        given().when().get("/carrinho").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(CARRINHO_ITEM_JSON).when().post("/carrinho/itens").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(CARRINHO_UPDATE_JSON).when().put("/carrinho/itens/1").then().statusCode(200);
+        given().when().delete("/carrinho/itens/1").then().statusCode(204);
+        given().when().delete("/carrinho").then().statusCode(204);
+        given().contentType(ContentType.JSON).body(CARRINHO_CHECKOUT_JSON).when().post("/carrinho/checkout").then().statusCode(201);
     }
 
     @Test
@@ -236,6 +288,10 @@ class EndpointSecurityTest {
         given().contentType(ContentType.JSON).body("{}").when().post("/quadrinistas").then().statusCode(403);
         given().contentType(ContentType.JSON).body("{}").when().put("/quadrinistas/1").then().statusCode(403);
         given().when().delete("/quadrinistas/1").then().statusCode(403);
+
+        given().contentType(ContentType.JSON).body("{}").when().post("/creditos").then().statusCode(403);
+        given().contentType(ContentType.JSON).body("{}").when().put("/creditos/1").then().statusCode(403);
+        given().when().delete("/creditos/1").then().statusCode(403);
 
         given().when().get("/usuarios").then().statusCode(403);
         given().when().get("/usuarios/1").then().statusCode(403);
@@ -271,6 +327,10 @@ class EndpointSecurityTest {
         given().contentType(ContentType.JSON).body(QUADRINISTA_JSON).when().put("/quadrinistas/1").then().statusCode(200);
         given().when().delete("/quadrinistas/1").then().statusCode(204);
 
+        given().contentType(ContentType.JSON).body(CREDITO_JSON).when().post("/creditos").then().statusCode(201);
+        given().contentType(ContentType.JSON).body(CREDITO_JSON).when().put("/creditos/1").then().statusCode(200);
+        given().when().delete("/creditos/1").then().statusCode(204);
+
         given().when().get("/usuarios").then().statusCode(200);
         given().when().get("/usuarios/me").then().statusCode(200);
         given().when().get("/usuarios/1").then().statusCode(200);
@@ -292,6 +352,13 @@ class EndpointSecurityTest {
         given().contentType(ContentType.JSON).body(PEDIDO_JSON).when().post("/pedidos").then().statusCode(201);
         given().contentType(ContentType.JSON).body(PEDIDO_STATUS_JSON).when().patch("/pedidos/1/status").then().statusCode(200);
         given().when().patch("/pedidos/1/cancelar").then().statusCode(200);
+
+        given().when().get("/carrinho").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(CARRINHO_ITEM_JSON).when().post("/carrinho/itens").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(CARRINHO_UPDATE_JSON).when().put("/carrinho/itens/1").then().statusCode(200);
+        given().when().delete("/carrinho/itens/1").then().statusCode(204);
+        given().when().delete("/carrinho").then().statusCode(204);
+        given().contentType(ContentType.JSON).body(CARRINHO_CHECKOUT_JSON).when().post("/carrinho/checkout").then().statusCode(201);
     }
 
     @Test
@@ -311,6 +378,9 @@ class EndpointSecurityTest {
         given().when().patch("/pedidos/1/cancelar").then().statusCode(403);
         given().when().patch("/enderecos/1/principal").then().statusCode(403);
         given().when().delete("/enderecos/1").then().statusCode(403);
+        given().when().get("/carrinho").then().statusCode(403);
+        given().contentType(ContentType.JSON).body("{}").when().post("/carrinho/itens").then().statusCode(403);
+        given().contentType(ContentType.JSON).body("{}").when().post("/carrinho/checkout").then().statusCode(403);
         given().contentType(ContentType.JSON).body("{}").when().post("/colecoes").then().statusCode(403);
     }
 }

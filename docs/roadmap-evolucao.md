@@ -68,19 +68,19 @@
 
 ---
 
-## Fase 2B — Carrinho de Compras Persistente e Multi-dispositivo no Redis (`RN-CAR-01` a `RN-CAR-04`)
+## Fase 2B — Carrinho de Compras Persistente e Multi-dispositivo no Redis *(Concluída)*
 
-- [ ] Adicionar serviço `redis` (com persistência AOF/RDB e volume dedicado) no `docker-compose.yml` e dependência `quarkus-redis-client` no `pom.xml`.
-- [ ] Implementar armazenamento do carrinho no Redis indexado pelo usuário autenticado (`carrinho:{keycloakId}`) com **TTL de 30 dias** (renovado a cada interação), guardando `edicaoId` + `quantidade` e resolvendo preço/estoque vigentes no PostgreSQL.
-- [ ] Substituir o `CarrinhoRepository` JPA comentado pela implementação Redis, expor `/carrinho` (`user`/`admin`) e integrar checkout com `Pedido` (limpando a chave Redis após confirmação da transação e removendo `Pedido.tokenSessao`).
+- [x] Adicionar serviço `redis` (com persistência AOF/RDB e volume dedicado) no `docker-compose.yml` e dependência `quarkus-redis-client` no `pom.xml`.
+- [x] Implementar armazenamento do carrinho no Redis indexado pelo usuário autenticado (`carrinho:{keycloakId}`) com **TTL de 30 dias** (renovado a cada interação), guardando `edicaoId` + `quantidade` e resolvendo preço/estoque vigentes no PostgreSQL.
+- [x] Substituir o `CarrinhoRepository` JPA comentado pela implementação Redis, expor `/carrinho` (`user`/`admin`) e integrar checkout com `Pedido` (limpando a chave Redis após confirmação da transação e removendo `Pedido.tokenSessao`).
 
 ---
 
-## Fase 2C — Catálogo Completo e Atualização do Diagrama (`RN-CAT-07`, `RN-CAT-08`)
+## Fase 2C — Catálogo Completo e Atualização do Diagrama *(Concluída)*
 
-- [ ] Concluir o módulo de **Créditos** (`FuncaoCredito`: `ROTEIRISTA`, `DESENHISTA`, `ARTE_FINALISTA`, `COLORISTA`, `LETRISTA`, `CAPISTA`, `TRADUTOR`; `CreditoMapper`, `CreditoServiceImpl`, `CreditoResource` com `admin`/`@PermitAll`).
-- [ ] Validar regra `Edicao` × `Colecao` × `Editora` (`colecao` opcional para *one-shots*; se informada, `edicao.editora == colecao.editora`).
-- [ ] Atualizar `classDiagram.plantuml` para refletir o modelo consolidado. *(Mídia com SeaweedFS/WebP, Wishlist, pagamento real, frete e autoedição `PUT /usuarios/me` permanecem no backlog futuro.)*
+- [x] Concluir o módulo de **Créditos** (`FuncaoCredito`: `ROTEIRISTA`, `DESENHISTA`, `ARTE_FINALISTA`, `COLORISTA`, `LETRISTA`, `CAPISTA`, `TRADUTOR`; `FuncaoCreditoConverter`, `CreditoMapper`, `CreditoServiceImpl`, `CreditoResource` com `admin`/`@PermitAll` e atualização do `import.sql`).
+- [x] Validar regra `Edicao` × `Colecao` × `Editora` (`colecao` opcional para *one-shots*; se informada, `edicao.editora == colecao.editora`).
+- [x] Atualizar `classDiagram.plantuml` para refletir o modelo consolidado. *(Mídia com SeaweedFS/WebP, Wishlist, pagamento real, frete e autoedição `PUT /usuarios/me` permanecem no backlog futuro.)*
 
 ---
 
