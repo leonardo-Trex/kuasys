@@ -32,6 +32,16 @@ public class UsuarioResource {
     }
 
     @GET
+    @Path("/me")
+    @RolesAllowed({Roles.USER, Roles.ADMIN})
+    public Response buscarPerfilAutenticado() {
+
+        return Response
+                .ok(service.findAuthenticatedUser())
+                .build();
+    }
+
+    @GET
     @Path("/{id}")
     @RolesAllowed(Roles.ADMIN)
     public Response buscarPorId(@PathParam("id") Long id) {

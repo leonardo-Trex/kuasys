@@ -13,6 +13,8 @@ public interface EnderecoService {
 
     List<EnderecoResponseDTO> findByUsuarioId(Long id);
 
+    List<EnderecoResponseDTO> findByUsuarioAutenticado();
+
     EnderecoResponseDTO create(EnderecoCreateDTO dto);
 
     void update(Long id, EnderecoCreateDTO dto);

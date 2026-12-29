@@ -1,0 +1,244 @@
+package br.unitins.resource;
+
+import br.unitins.model.BaseEntity;
+import br.unitins.model.Edicao;
+import br.unitins.model.Endereco;
+import br.unitins.model.Pedido;
+import br.unitins.model.Usuario;
+import br.unitins.repository.EdicaoRepository;
+import br.unitins.repository.EnderecoRepository;
+import br.unitins.repository.PedidoRepository;
+import br.unitins.repository.UsuarioRepository;
+import br.unitins.security.Roles;
+import io.quarkus.test.InjectMock;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestSecurity;
+import io.restassured.http.ContentType;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Field;
+import java.math.BigDecimal;
+import java.util.List;
+
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasSize;
+import static org.mockito.Mockito.when;
+
+@QuarkusTest
+class OwnershipEndpointTest {
+
+    @InjectMock
+    UsuarioRepository usuarioRepository;
+
+    @InjectMock
+    EnderecoRepository enderecoRepository;
+
+    @InjectMock
+    PedidoRepository pedidoRepository;
+
+    @InjectMock
+    EdicaoRepository edicaoRepository;
+
+    private Usuario joao;
+    private Usuario maria;
+    private Endereco enderecoJoao;
+    private Endereco enderecoMaria;
+    private Pedido pedidoJoao;
+    private Pedido pedidoMaria;
+
+    @BeforeEach
+    void setupFixtures() {
+        joao = novoUsuario(1L, "kc-joao", "João Silva", "joao@email.com");
+        maria = novoUsuario(2L, "kc-maria", "Maria Santos", "maria@email.com");
+
+        enderecoJoao = novoEndereco(10L, "Rua do João", joao);
+        enderecoMaria = novoEndereco(20L, "Rua da Maria", maria);
+
+        pedidoJoao = novoPedido(100L, joao, new BigDecimal("50.00"));
+        pedidoMaria = novoPedido(200L, maria, new BigDecimal("80.00"));
+
+        Edicao edicao = new Edicao();
+        edicao.setPreco(new BigDecimal("25.00"));
+        setId(edicao, 1L);
+
+        when(usuarioRepository.findByKeycloakId("kc-joao")).thenReturn(joao);
+        when(usuarioRepository.findByKeycloakId("kc-maria")).thenReturn(maria);
+
+        when(enderecoRepository.findById(10L)).thenReturn(enderecoJoao);
+        when(enderecoRepository.findById(20L)).thenReturn(enderecoMaria);
+        when(enderecoRepository.findByUsuarioId(1L)).thenReturn(List.of(enderecoJoao));
+        when(enderecoRepository.findByUsuarioId(2L)).thenReturn(List.of(enderecoMaria));
+
+        when(pedidoRepository.findById(100L)).thenReturn(pedidoJoao);
+        when(pedidoRepository.findById(200L)).thenReturn(pedidoMaria);
+        when(pedidoRepository.findByUsuarioId(1L)).thenReturn(List.of(pedidoJoao));
+        when(pedidoRepository.findByUsuarioId(2L)).thenReturn(List.of(pedidoMaria));
+
+        when(edicaoRepository.findById(1L)).thenReturn(edicao);
+    }
+
+    @Test
+    @TestSecurity(user = "kc-joao", roles = Roles.USER)
+    void usuarioDeveAcessarPropriosDadosEnderecosEPedidos() {
+        given().when().get("/usuarios/me")
+                .then().statusCode(200)
+                .body("email", equalTo("joao@email.com"));
+
+        given().when().get("/enderecos/me")
+                .then().statusCode(200)
+                .body("$", hasSize(1))
+                .body("[0].logradouro", equalTo("Rua do João"));
+
+        given().when().get("/enderecos/10")
+                .then().statusCode(200)
+                .body("logradouro", equalTo("Rua do João"));
+
+        given().when().get("/enderecos/usuario/1")
+                .then().statusCode(200)
+                .body("$", hasSize(1));
+
+        given().contentType(ContentType.JSON)
+                .body("""
+                        {
+                          "logradouro": "Rua Atualizada",
+                          "numero": "42",
+                          "complemento": "Casa",
+                          "bairro": "Centro",
+                          "cidade": "Palmas",
+                          "estado": "TO",
+                          "cep": "77000-000"
+                        }
+                        """)
+                .when().put("/enderecos/10")
+                .then().statusCode(200);
+
+        given().when().get("/pedidos/me")
+                .then().statusCode(200)
+                .body("$", hasSize(1));
+
+        given().when().get("/pedidos/100")
+                .then().statusCode(200)
+                .body("usuarioId", equalTo("1"));
+
+        given().contentType(ContentType.JSON)
+                .body("""
+                        {
+                          "itens": [
+                            { "edicaoId": 1, "quantidade": 2 }
+                          ]
+                        }
+                        """)
+                .when().post("/pedidos")
+                .then().statusCode(201)
+                .body("usuarioId", equalTo("1"))
+                .body("valorTotal", equalTo(50.00f));
+    }
+
+    @Test
+    @TestSecurity(user = "kc-joao", roles = Roles.USER)
+    void usuarioDeveReceber403AoTentarAcessarOuAlterarRecursosDeOutroUsuario() {
+        given().when().get("/enderecos/20")
+                .then().statusCode(403);
+
+        given().when().get("/enderecos/usuario/2")
+                .then().statusCode(403);
+
+        given().contentType(ContentType.JSON)
+                .body("""
+                        {
+                          "logradouro": "Rua Invadida",
+                          "numero": "99",
+                          "complemento": "",
+                          "bairro": "Centro",
+                          "cidade": "Palmas",
+                          "estado": "TO",
+                          "cep": "77000-000"
+                        }
+                        """)
+                .when().put("/enderecos/20")
+                .then().statusCode(403);
+
+        given().when().get("/pedidos/200")
+                .then().statusCode(403);
+    }
+
+    @Test
+    @TestSecurity(user = "kc-admin", roles = Roles.ADMIN)
+    void adminDeveConseguirAcessarEAlterarRecursosDeQualquerUsuario() {
+        given().when().get("/enderecos/20")
+                .then().statusCode(200)
+                .body("logradouro", equalTo("Rua da Maria"));
+
+        given().when().get("/enderecos/usuario/2")
+                .then().statusCode(200)
+                .body("$", hasSize(1));
+
+        given().contentType(ContentType.JSON)
+                .body("""
+                        {
+                          "logradouro": "Rua Atualizada Admin",
+                          "numero": "10",
+                          "complemento": "",
+                          "bairro": "Centro",
+                          "cidade": "Palmas",
+                          "estado": "TO",
+                          "cep": "77000-000"
+                        }
+                        """)
+                .when().put("/enderecos/20")
+                .then().statusCode(200);
+
+        given().when().get("/pedidos/200")
+                .then().statusCode(200)
+                .body("usuarioId", equalTo("2"));
+    }
+
+    @Test
+    @TestSecurity(user = "kc-joao", roles = Roles.USER)
+    void recursosInexistentesDevemRetornar404() {
+        given().when().get("/enderecos/999").then().statusCode(404);
+        given().when().get("/pedidos/999").then().statusCode(404);
+    }
+
+    private static Usuario novoUsuario(Long id, String keycloakId, String nome, String email) {
+        Usuario u = new Usuario(keycloakId);
+        u.setNome(nome);
+        u.setEmail(email);
+        u.setCpf("111.222.333-0" + id);
+        setId(u, id);
+        return u;
+    }
+
+    private static Endereco novoEndereco(Long id, String logradouro, Usuario usuario) {
+        Endereco e = new Endereco();
+        e.setLogradouro(logradouro);
+        e.setNumero("10");
+        e.setBairro("Centro");
+        e.setCidade("Palmas");
+        e.setEstado("TO");
+        e.setCep("77000-000");
+        e.setPrincipal(true);
+        usuario.addEndereco(e);
+        setId(e, id);
+        return e;
+    }
+
+    private static Pedido novoPedido(Long id, Usuario usuario, BigDecimal total) {
+        Pedido p = new Pedido(usuario);
+        p.setValorTotal(total);
+        setId(p, id);
+        return p;
+    }
+
+    private static void setId(BaseEntity entity, Long id) {
+        try {
+            Field idField = BaseEntity.class.getDeclaredField("id");
+            idField.setAccessible(true);
+            idField.set(entity, id);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

@@ -34,9 +34,9 @@ As constantes ficam centralizadas em `br.unitins.security.Roles` e mapeadas em `
 | `ColecaoResource` (`/colecoes`) | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
 | `QuadrinistaResource` (`/quadrinistas`) | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
 | `ImagemResource` (`/imagens`) | `GET /{nomeArquivo}` | — | — |
-| `UsuarioResource` (`/usuarios`) | `POST /` (autocadastro) | — | `GET /`, `GET /{id}`, `GET /nome/{nome}`, `GET /login/{login}`, `GET /email/{email}`, `DELETE /{id}` |
-| `EnderecoResource` (`/enderecos`) | — | `GET /{id}`, `GET /usuario/{usuarioId}`, `POST /`, `PUT /{id}` | `GET /` |
-| `PedidoResource` (`/pedidos`) | — | `POST /` | — |
+| `UsuarioResource` (`/usuarios`) | `POST /` (autocadastro) | `GET /me` | `GET /`, `GET /{id}`, `GET /nome/{nome}`, `GET /login/{login}`, `GET /email/{email}`, `DELETE /{id}` |
+| `EnderecoResource` (`/enderecos`) | — | `GET /me`, `GET /{id}`, `GET /usuario/{usuarioId}`, `POST /`, `PUT /{id}` *(com ownership)* | `GET /` |
+| `PedidoResource` (`/pedidos`) | — | `GET /me`, `GET /{id}`, `POST /` *(com ownership)* | `GET /` |
 
 ### 4. Configuração em `application.properties`
 
@@ -95,7 +95,14 @@ curl http://localhost:8081/quadrinhos
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/usuarios
 ```
 
+## Validação de Propriedade (*Ownership* / Anti-IDOR)
+
+Além do controle por roles (`@RolesAllowed`), o serviço `br.unitins.security.CurrentUserService` extrai o `sub` (`keycloakId`) do token JWT autenticado para impedir acesso indevido a recursos de terceiros:
+
+- **Criação derivada do token**: `POST /pedidos` e `POST /enderecos` não aceitam `usuarioId` no payload — o registro é sempre vinculado ao usuário autenticado via `UsuarioRepository.findByKeycloakId(sub)`.
+- **Rotas `/me`**: `GET /usuarios/me`, `GET /enderecos/me` e `GET /pedidos/me` retornam exclusivamente os dados do usuário autenticado.
+- **Proteção de operações por ID**: em `GET /enderecos/{id}`, `PUT /enderecos/{id}`, `GET /enderecos/usuario/{usuarioId}` e `GET /pedidos/{id}`, usuários com role `user` recebem **`403 Forbidden`** ao tentar acessar ou modificar recursos pertencentes a outro usuário; usuários com role `admin` mantêm acesso administrativo.
+
 ## Próximos Passos Recomendados
 
-- **Validação de propriedade (*ownership* / anti-IDOR)**: injetar `SecurityIdentity` / `JsonWebToken` nos serviços de `Pedido` e `Endereco` para extrair o `keycloakId` (`sub`) do token autenticado e impedir que um usuário `user` consulte ou altere recursos pertencentes a outro usuário.
 - **Sincronização no cadastro de usuário**: integrar `UsuarioServiceImpl.create` com `KeycloakService.cadastrarUsuario(..., Perfil.USUARIO)` e adicionar validações Bean Validation no `UsuarioCreateDTO`.

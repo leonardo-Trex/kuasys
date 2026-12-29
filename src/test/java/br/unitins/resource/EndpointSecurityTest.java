@@ -65,6 +65,9 @@ class EndpointSecurityTest {
         when(usuarioService.findByNome(anyString())).thenReturn(List.of());
         when(enderecoService.findAll()).thenReturn(List.of());
         when(enderecoService.findByUsuarioId(anyLong())).thenReturn(List.of());
+        when(enderecoService.findByUsuarioAutenticado()).thenReturn(List.of());
+        when(pedidoService.findAll()).thenReturn(List.of());
+        when(pedidoService.findByUsuario()).thenReturn(List.of());
         when(quadrinhoService.create(any())).thenReturn(null);
         when(edicaoService.create(any())).thenReturn(null);
         when(editoraService.create(any())).thenReturn(null);
@@ -131,8 +134,9 @@ class EndpointSecurityTest {
         given().contentType(ContentType.JSON).body("{}").when().put("/quadrinistas/1").then().statusCode(401);
         given().when().delete("/quadrinistas/1").then().statusCode(401);
 
-        // Gestão de usuários (admin)
+        // Gestão de usuários (admin e /me)
         given().when().get("/usuarios").then().statusCode(401);
+        given().when().get("/usuarios/me").then().statusCode(401);
         given().when().get("/usuarios/1").then().statusCode(401);
         given().when().get("/usuarios/nome/joao").then().statusCode(401);
         given().when().get("/usuarios/login/joao").then().statusCode(401);
@@ -141,12 +145,16 @@ class EndpointSecurityTest {
 
         // Endereços (admin / user+admin)
         given().when().get("/enderecos").then().statusCode(401);
+        given().when().get("/enderecos/me").then().statusCode(401);
         given().when().get("/enderecos/1").then().statusCode(401);
         given().when().get("/enderecos/usuario/1").then().statusCode(401);
         given().contentType(ContentType.JSON).body("{}").when().post("/enderecos").then().statusCode(401);
         given().contentType(ContentType.JSON).body("{}").when().put("/enderecos/1").then().statusCode(401);
 
-        // Pedidos (user+admin)
+        // Pedidos (admin / user+admin)
+        given().when().get("/pedidos").then().statusCode(401);
+        given().when().get("/pedidos/me").then().statusCode(401);
+        given().when().get("/pedidos/1").then().statusCode(401);
         given().contentType(ContentType.JSON).body("{}").when().post("/pedidos").then().statusCode(401);
     }
 
@@ -163,11 +171,15 @@ class EndpointSecurityTest {
         given().when().get("/colecoes").then().statusCode(200);
         given().when().get("/quadrinistas").then().statusCode(200);
 
+        given().when().get("/usuarios/me").then().statusCode(200);
+        given().when().get("/enderecos/me").then().statusCode(200);
         given().when().get("/enderecos/1").then().statusCode(200);
         given().when().get("/enderecos/usuario/1").then().statusCode(200);
         given().contentType(ContentType.JSON).body("{}").when().post("/enderecos").then().statusCode(201);
         given().contentType(ContentType.JSON).body("{}").when().put("/enderecos/1").then().statusCode(200);
 
+        given().when().get("/pedidos/me").then().statusCode(200);
+        given().when().get("/pedidos/1").then().statusCode(200);
         given().contentType(ContentType.JSON).body("{}").when().post("/pedidos").then().statusCode(201);
     }
 
@@ -203,8 +215,9 @@ class EndpointSecurityTest {
         given().when().get("/usuarios/email/joao@email.com").then().statusCode(403);
         given().when().delete("/usuarios/1").then().statusCode(403);
 
-        // Listagem global de endereços
+        // Listagem global de endereços e pedidos
         given().when().get("/enderecos").then().statusCode(403);
+        given().when().get("/pedidos").then().statusCode(403);
     }
 
     // =========================================================================
@@ -237,6 +250,7 @@ class EndpointSecurityTest {
 
         // Gestão de usuários
         given().when().get("/usuarios").then().statusCode(200);
+        given().when().get("/usuarios/me").then().statusCode(200);
         given().when().get("/usuarios/1").then().statusCode(200);
         given().when().get("/usuarios/nome/joao").then().statusCode(200);
         given().when().get("/usuarios/login/joao").then().statusCode(200);
@@ -245,10 +259,14 @@ class EndpointSecurityTest {
 
         // Endereços e pedidos
         given().when().get("/enderecos").then().statusCode(200);
+        given().when().get("/enderecos/me").then().statusCode(200);
         given().when().get("/enderecos/1").then().statusCode(200);
         given().when().get("/enderecos/usuario/1").then().statusCode(200);
         given().contentType(ContentType.JSON).body("{}").when().post("/enderecos").then().statusCode(201);
         given().contentType(ContentType.JSON).body("{}").when().put("/enderecos/1").then().statusCode(200);
+        given().when().get("/pedidos").then().statusCode(200);
+        given().when().get("/pedidos/me").then().statusCode(200);
+        given().when().get("/pedidos/1").then().statusCode(200);
         given().contentType(ContentType.JSON).body("{}").when().post("/pedidos").then().statusCode(201);
     }
 
@@ -261,8 +279,13 @@ class EndpointSecurityTest {
     void usuarioComRoleDesconhecidaDeveReceber403EmEndpointsProtegidos() {
         given().when().get("/quadrinhos").then().statusCode(200);
         given().when().get("/usuarios").then().statusCode(403);
+        given().when().get("/usuarios/me").then().statusCode(403);
         given().when().get("/enderecos").then().statusCode(403);
+        given().when().get("/enderecos/me").then().statusCode(403);
         given().when().get("/enderecos/1").then().statusCode(403);
+        given().when().get("/pedidos").then().statusCode(403);
+        given().when().get("/pedidos/me").then().statusCode(403);
+        given().when().get("/pedidos/1").then().statusCode(403);
         given().contentType(ContentType.JSON).body("{}").when().post("/pedidos").then().statusCode(403);
         given().contentType(ContentType.JSON).body("{}").when().post("/colecoes").then().statusCode(403);
     }

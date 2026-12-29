@@ -13,6 +13,7 @@ package br.unitins.service;
 import br.unitins.dto.itempedido.ItemPedidoCreateDTO;
 import br.unitins.dto.pedido.PedidoCreateDTO;
 import br.unitins.dto.pedido.PedidoResponseDTO;
+import br.unitins.exceptions.ValidationException;
 import br.unitins.mapper.PedidoMapper;
 import br.unitins.model.Edicao;
 import br.unitins.model.ItemPedido;
@@ -20,11 +21,12 @@ import br.unitins.model.Pedido;
 import br.unitins.model.Usuario;
 import br.unitins.repository.EdicaoRepository;
 import br.unitins.repository.PedidoRepository;
-import br.unitins.repository.UsuarioRepository;
+import br.unitins.security.CurrentUserService;
 import br.unitins.service.interfaces.PedidoService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.NotFoundException;
 
 import java.util.List;
 
@@ -32,7 +34,7 @@ import java.util.List;
 public class PedidoServiceImpl implements PedidoService {
 
     @Inject
-    UsuarioRepository usuarioRepository;
+    CurrentUserService currentUserService;
 
     @Inject
     EdicaoRepository edicaoRepository;
@@ -51,9 +53,11 @@ public class PedidoServiceImpl implements PedidoService {
     @Override
     @Transactional
     public PedidoResponseDTO createPedido(PedidoCreateDTO dto) {
+        if (dto == null || dto.itens() == null || dto.itens().isEmpty()) {
+            throw new ValidationException("O pedido deve conter ao menos um item.");
+        }
 
-//        TODO Metodo auxiliar para lidar com exceptions
-        Usuario usuario = usuarioRepository.findById(dto.usuarioId());
+        Usuario usuario = currentUserService.getUsuarioAutenticado();
 
         Pedido pedido = new Pedido(usuario);
 
@@ -68,18 +72,36 @@ public class PedidoServiceImpl implements PedidoService {
         return mapper.toResponseDTO(pedido);
     }
 
-    //    TODO vai ficar na geladeira por um tempo
     @Override
-    public List<PedidoResponseDTO> findByUsuario() {
-        return List.of();
+    public List<PedidoResponseDTO> findAll() {
+        List<Pedido> pedidos = pedidoRepository.findAll().list();
+        return mapper.toResponseDTOList(pedidos);
     }
 
-    //    TODO aplicar validações no parametro e na busca ao banco.
+    @Override
+    public PedidoResponseDTO findById(Long id) {
+        Pedido pedido = pedidoRepository.findById(id);
+        if (pedido == null) {
+            throw new NotFoundException("Pedido não encontrado.");
+        }
+        currentUserService.assertOwnerOrAdmin(pedido.getUsuario());
+        return mapper.toResponseDTO(pedido);
+    }
+
+    @Override
+    public List<PedidoResponseDTO> findByUsuario() {
+        Usuario usuario = currentUserService.getUsuarioAutenticado();
+        List<Pedido> pedidos = pedidoRepository.findByUsuarioId(usuario.getId());
+        return mapper.toResponseDTOList(pedidos);
+    }
+
     private ItemPedido createItemPedido(ItemPedidoCreateDTO dto) {
         ItemPedido ip = new ItemPedido();
 
-//        TODO Método auxiliar para lidar com exceptions
         Edicao e = edicaoRepository.findById(dto.edicaoId());
+        if (e == null) {
+            throw new NotFoundException("Edição não encontrada: " + dto.edicaoId());
+        }
         ip.setProduto(e);
         ip.setQuantidade(dto.quantidade());
         ip.setPrecoUnitario(e.getPreco());

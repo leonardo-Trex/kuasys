@@ -5,6 +5,7 @@ import br.unitins.dto.usuario.UsuarioResponseDTO;
 import br.unitins.mapper.UsuarioMapper;
 import br.unitins.model.Usuario;
 import br.unitins.repository.UsuarioRepository;
+import br.unitins.security.CurrentUserService;
 import br.unitins.service.interfaces.UsuarioService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -21,6 +22,9 @@ public class UsuarioServiceImpl implements UsuarioService {
 
     @Inject
     UsuarioMapper mapper;
+
+    @Inject
+    CurrentUserService currentUserService;
 
     @Override
     public List<UsuarioResponseDTO> findAll() {
@@ -94,10 +98,9 @@ public class UsuarioServiceImpl implements UsuarioService {
         repository.deleteById(id);
     }
 
-// Aqui fica comentado até a integração com keycloak
-//    @Override
-//    public UsuarioResponseDTO findByKeycloakId(String keycloakId) {
-//        Usuario u = repository.findByKeycloakId(keycloakId);
-//        return UsuarioMapper.toResponseDTO(u);
-//    }
+    @Override
+    public UsuarioResponseDTO findAuthenticatedUser() {
+        Usuario u = currentUserService.getUsuarioAutenticado();
+        return mapper.toResponseDTO(u);
+    }
 }

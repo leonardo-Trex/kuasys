@@ -39,6 +39,17 @@ public class EnderecoResource {
     }
 
     @GET
+    @Path("/me")
+    @RolesAllowed({Roles.USER, Roles.ADMIN})
+    public Response buscarMeusEnderecos() {
+        List<EnderecoResponseDTO> enderecos = service.findByUsuarioAutenticado();
+
+        return Response
+                .ok(enderecos)
+                .build();
+    }
+
+    @GET
     @Path("/{id}")
     @RolesAllowed({Roles.USER, Roles.ADMIN})
     public Response buscarPeloId(@PathParam("id") Long id) {

@@ -22,7 +22,6 @@ public interface UsuarioService {
 
     void delete(Long id);
 
-//    TODO: Necessário só no futuro.
-//    UsuarioResponseDTO findByKeycloakId(String keycloakId);
+    UsuarioResponseDTO findAuthenticatedUser();
 
 }

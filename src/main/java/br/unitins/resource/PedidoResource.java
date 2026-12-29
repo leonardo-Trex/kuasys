@@ -6,30 +6,48 @@ import br.unitins.security.Roles;
 import br.unitins.service.interfaces.PedidoService;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+import java.util.List;
+
 @Path("/pedidos")
-@Produces("application/json")
+@Produces(MediaType.APPLICATION_JSON)
+@Consumes(MediaType.APPLICATION_JSON)
 public class PedidoResource {
 
     @Inject
     PedidoService pedidoService;
 
-//    @Inject
-//    JsonWebToken jwt;
+    @GET
+    @RolesAllowed(Roles.ADMIN)
+    public Response buscarTodos() {
+        List<PedidoResponseDTO> pedidos = pedidoService.findAll();
+        return Response.ok(pedidos).build();
+    }
 
-//    @POST
-////    @RolesAllowed({"usuario", "customer"})
-//    public Response finalizarCompra(PedidoCreateDTO dto) {
+    @GET
+    @Path("/me")
+    @RolesAllowed({Roles.USER, Roles.ADMIN})
+    public Response buscarMeusPedidos() {
+        List<PedidoResponseDTO> pedidos = pedidoService.findByUsuario();
+        return Response.ok(pedidos).build();
+    }
 
-    /// /        String usuarioId = jwt.getSubject();
-    /// /        PedidoResponseDTO pedido = pedidoService.finalizarCompra(usuarioId);
-//
-//        return Response.status(Response.Status.CREATED).build();
-//    }
+    @GET
+    @Path("/{id}")
+    @RolesAllowed({Roles.USER, Roles.ADMIN})
+    public Response buscarPeloId(@PathParam("id") Long id) {
+        PedidoResponseDTO pedido = pedidoService.findById(id);
+        return Response.ok(pedido).build();
+    }
+
     @POST
     @RolesAllowed({Roles.USER, Roles.ADMIN})
     public Response criarPedido(PedidoCreateDTO dto) {
