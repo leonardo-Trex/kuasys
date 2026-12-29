@@ -2,7 +2,9 @@ package br.unitins.converter;
 
 import br.unitins.model.enums.StatusPedido;
 import jakarta.persistence.AttributeConverter;
+import jakarta.persistence.Converter;
 
+@Converter(autoApply = true)
 public class StatusPedidoConverter implements AttributeConverter<StatusPedido, Long> {
 
     @Override

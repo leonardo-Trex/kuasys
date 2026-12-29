@@ -26,7 +26,7 @@ public class Pedido extends BaseEntity {
     @Column(name = "data_pedido", nullable = false)
     private LocalDateTime dataPedido = LocalDateTime.now();
 
-    @Column(name = "status_pedido", nullable = false, length = 50)
+    @Column(name = "status_pedido", nullable = false)
     @Convert(converter = StatusPedidoConverter.class)
     private StatusPedido statusPedido = StatusPedido.PENDENTE;
 

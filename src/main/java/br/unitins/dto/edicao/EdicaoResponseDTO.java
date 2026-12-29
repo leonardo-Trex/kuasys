@@ -11,14 +11,14 @@ import java.time.LocalDateTime;
 
 public record EdicaoResponseDTO(
         Long id,
-        String nome, //TODO organizar isso.
+        String nome,
         String descricao,
         BigDecimal preco,
+        Integer estoque,
         Integer numero,
         LocalDate dataPublicacao,
         String isbn,
         Integer tiragem,
-        Long tipoCapaId,
         TipoCapa tipoCapa,
         String dimensoes,
         LocalDateTime dataCadastro,

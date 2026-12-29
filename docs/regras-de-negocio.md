@@ -149,7 +149,7 @@ erDiagram
 
 | Código | Status | Regra |
 |---|---|---|
-| **RN-GER-01** | **Definida (a implementar)** | **Soft delete global**: todas as entidades herdam o campo `ativo` (padrão `true`) em `BaseEntity`. Operações `DELETE` inativam o registro (`ativo = false`) em vez de removê-lo fisicamente, preservando integridade referencial e histórico comercial. Listagens e buscas padrão devem retornar apenas registros ativos (`ativo = true`). *(Política de consulta e reativação de inativos pelo `admin` fica em aberto para revisão futura.)* |
+| **RN-GER-01** | **Backlog futuro** | **Soft delete global em todos os CRUDs**: futuramente todas as entidades herdarão `ativo` (padrão `true`) em `BaseEntity`, migrando operações `DELETE` para inativação lógica (`ativo = false`) com filtro automático de ativos nas consultas padrão (além da definição futura de consulta/reativação pelo `admin`). |
 | **RN-GER-02** | **Definida (a implementar)** | **Controle de concorrência otimista**: `BaseEntity` deve possuir `@Version` para evitar sobrescrita concorrente (*lost updates*), especialmente na atualização de estoque e pedidos. |
 | **RN-GER-03** | **Definida (a implementar)** | **Validação obrigatória de entrada**: todos os DTOs de entrada devem validar obrigatoriedade, formatos (CPF, CNPJ, CEP, ISBN, e-mail) e limites numéricos (preços e quantidades positivos, estoque não negativo) via Bean Validation, retornando erros padronizados em `ProblemDetail` (RFC 7807). |
 
@@ -167,10 +167,10 @@ erDiagram
 | **RN-CAT-06** | **Implementada** | **Encapsulamento de coleções de domínio**: listas de agregados (`Colecao.edicoes`, `Editora.colecoes`, `Quadrinho.edicoes`, `Quadrinho.creditos`) são expostas somente leitura (`Collections.unmodifiableList`) com métodos `add*`/`remove*` que sincronizam os dois lados do relacionamento. |
 | **RN-CAT-07** | **Definida (a implementar)** | **Consistência `Edicao` × `Colecao` × `Editora`**: o vínculo de `Edicao` com `Colecao` é **opcional** (permitindo edições avulsas / *one-shots*). Quando `colecao` é informada, `edicao.editora` **deve obrigatoriamente coincidir** com `colecao.editora`. |
 | **RN-CAT-08** | **Definida (a implementar)** | **Módulo de Créditos Autorais**: `Credito` vincula `Quadrinho` e `Quadrinista` usando o enum `FuncaoCredito` (`ROTEIRISTA`, `DESENHISTA`, `ARTE_FINALISTA`, `COLORISTA`, `LETRISTA`, `CAPISTA`, `TRADUTOR`), com CRUD administrativo (`admin`) e consulta pública (`@PermitAll`). |
-| **RN-CAT-09** | **Definida (a implementar)** | **Exposição de vitrine em `Edicao`**: `EdicaoResponseDTO` deve expor `estoque` para exibição na loja, e `PUT /edicoes/{id}` deve permitir atualizar `estoque` e validar a existência de todas as FKs. O campo `nomeImagem` será desativado na Fase 1B até a adoção do ID de imagem via SeaweedFS (`RN-CAT-12`). |
-| **RN-CAT-10** | **Definida (a implementar)** | **Datas de publicação em `Colecao`**: quando `dataFimPublicacao` for informada, não pode ser anterior a `dataInicioPublicacao`; `isCompleta` é derivado de `dataFimPublicacao != null`. |
+| **RN-CAT-09** | **Implementada** | **Exposição de vitrine em `Edicao`**: `EdicaoResponseDTO` expõe `estoque` e `TipoCapa` tipado, `PUT /edicoes/{id}` atualiza `estoque` e valida todas as FKs. `nomeImagem` foi removido na Fase 1B até a adoção do ID de imagem via SeaweedFS (`RN-CAT-12`). |
+| **RN-CAT-10** | **Implementada** | **Datas de publicação em `Colecao`**: quando `dataFimPublicacao` é informada, não pode ser anterior a `dataInicioPublicacao`; `completa` é derivado de `dataFimPublicacao != null` e exposto em `ColecaoResponseDTO` junto com `editora`. |
 | **RN-CAT-11** | **Definida (a implementar)** | **Validação e unicidade de CNPJ**: `Editora.cnpj` deve ser validado e único entre editoras ativas. |
-| **RN-CAT-12** | **Backlog futuro** | **Módulo de imagens (SeaweedFS S3 + WebP)**: o `ImagemResource` local foi desativado na Fase 0 e o campo `nomeImagem` será removido na Fase 1B. Em fase futura, as capas serão armazenadas em um container S3 local (**SeaweedFS**) no Docker, recebendo imagens convertidas para **WebP** pelo frontend e salvando apenas o **ID/chave da imagem** retornado pelo S3 no `Produto`. |
+| **RN-CAT-12** | **Backlog futuro** | **Módulo de imagens (SeaweedFS S3 + WebP)**: o `ImagemResource` local foi desativado na Fase 0 e `nomeImagem` foi removido na Fase 1B. Em fase futura, as capas serão armazenadas em um container S3 local (**SeaweedFS**) no Docker, recebendo imagens convertidas para **WebP** pelo frontend e salvando apenas o **ID/chave da imagem** retornado pelo S3 no `Produto`. |
 
 ---
 
@@ -184,7 +184,7 @@ erDiagram
 | **RN-USR-04** | **Implementada** | **Autoconsulta de perfil**: usuários autenticados (`user` ou `admin`) podem consultar seus próprios dados via `GET /usuarios/me`. |
 | **RN-USR-05** | **Implementada** | **Gestão administrativa**: listagens, buscas por ID/nome/e-mail e inativação de usuários são restritas a `admin`. *(O endpoint `GET /usuarios/login/{login}` será removido — o login no Keycloak já é o próprio `email`, coberto por `GET /usuarios/email/{email}`.)* |
 | **RN-USR-06** | **Implementada (parcial)** | **Autocadastro sincronizado**: `POST /usuarios` (`@PermitAll`) deve criar o usuário no Keycloak com role `user` (`Perfil.USUARIO`) via `KeycloakService`, persistir o `keycloakId` retornado na `tb_usuario` e aplicar rollback compensatório no Keycloak caso a persistência local falhe. *(Atualmente desconectado do `KeycloakService` — ver `BUG-02`.)* |
-| **RN-USR-07** | **Definida (a implementar)** | **Inativação sincronizada**: `DELETE /usuarios/{id}` deve aplicar soft delete (`ativo = false`) na base local e **desabilitar o usuário no Keycloak** (impedindo novos logins enquanto preserva histórico de pedidos). |
+| **RN-USR-07** | **Backlog futuro** | **Inativação sincronizada (soft delete)**: quando o soft delete global (`RN-GER-01`) for implementado, `DELETE /usuarios/{id}` passará a inativar (`ativo = false`) na base local e **desabilitar o usuário no Keycloak** (em vez de exclusão física sincronizada, ativa desde a Fase 1A). |
 | **RN-USR-08** | **Em aberto** | **Autoedição de perfil (`PUT /usuarios/me`)**: escopo de campos editáveis pelo próprio cliente será definido em etapa futura. |
 
 ---
@@ -198,7 +198,7 @@ erDiagram
 | **RN-END-03** | **Implementada** | **Definição inicial de endereço principal**: ao criar um endereço via `POST /enderecos`, se o usuário ainda não possui endereços ativos, o novo endereço nasce com `principal = true`; nos cadastros seguintes, nasce com `principal = false`. |
 | **RN-END-04** | **Implementada** | **Obrigatoriedade de campos**: `logradouro`, `numero`, `bairro`, `cidade`, `estado` (UF de 2 caracteres), `cep`, `principal` e `usuario` são obrigatórios (`complemento` é opcional). |
 | **RN-END-05** | **Definida (a implementar)** | **Invariante de endereço principal único**: o cliente pode trocar o endereço principal (ex.: `PATCH /enderecos/{id}/principal`), desativando automaticamente o flag `principal` do anterior para manter exatamente um principal ativo. `EnderecoResponseDTO` deve expor `principal`. |
-| **RN-END-06** | **Definida (a implementar)** | **Inativação de endereço (`DELETE /enderecos/{id}`)**: aplica soft delete (`ativo = false`, com checagem de ownership). Se o endereço inativado era o principal e existirem outros endereços ativos, outro endereço ativo deve ser promovido a principal (ou nenhum se não restarem). |
+| **RN-END-06** | **Definida (a implementar)** | **Exclusão de endereço (`DELETE /enderecos/{id}`)**: permite remover um endereço próprio (com ownership; migrará para soft delete quando `RN-GER-01` for adotada). Se o endereço removido era o principal e existirem outros endereços, outro endereço deve ser promovido a principal. |
 
 ---
 
@@ -225,7 +225,7 @@ erDiagram
 | **RN-PED-06** | **Definida (a implementar)** | **Baixa imediata, expiração automática e estorno de estoque**: no `POST /pedidos`, validar que `quantidade > 0`, que a `Edicao` está ativa e que `edicao.estoque >= quantidade`, **decrementando `estoque` imediatamente na mesma transação** (protegido por `@Version`). Pedidos que permanecerem em `PENDENTE` ou `AGUARDANDO_PAGAMENTO` por mais de **24 horas** são cancelados automaticamente por job agendado (`quarkus-scheduler`). Em qualquer cancelamento (manual ou automático), as quantidades dos itens são **estornadas automaticamente** ao estoque. |
 | **RN-PED-07** | **Definida (a implementar)** | **Snapshot imutável de endereço de entrega**: o cliente deve informar um `enderecoId` no `POST /pedidos` (validando que o endereço existe, está ativo e pertence ao usuário autenticado). O `Pedido` copia os campos do endereço (`logradouro`, `numero`, `complemento`, `bairro`, `cidade`, `estado`, `cep`) como **snapshot imutável**, garantindo que alterações ou inativações futuras em `tb_endereco` não alterem pedidos já realizados. |
 | **RN-PED-08** | **Definida (a implementar)** | **Máquina de estados e permissões de transição (`StatusPedido`)**: no MVP atual (sem gateway externo), o avanço de pagamento/envio/entrega é feito manualmente pelo `admin`. Cliente (`user`) pode cancelar o próprio pedido **apenas** em `PENDENTE` ou `AGUARDANDO_PAGAMENTO`; `admin` pode avançar o fluxo operacional e cancelar qualquer pedido **antes de `ENTREGUE`**. `ENTREGUE` e `CANCELADO` são estados terminais. |
-| **RN-PED-09** | **Definida (a implementar)** | **Detalhamento completo na resposta**: `PedidoResponseDTO` deve retornar `usuarioId` como `Long`, os itens comprados (`List<ItemPedidoResponseDTO>`) e o snapshot do endereço de entrega. |
+| **RN-PED-09** | **Implementada (parcial)** | **Detalhamento completo na resposta**: `PedidoResponseDTO` já retorna `usuarioId` como `Long`, `StatusPedido` tipado e os itens comprados (`List<ItemPedidoResponseDTO>`). Na Fase 2, incluirá também o snapshot do endereço de entrega. |
 
 #### Máquina de Estados do Pedido (`RN-PED-08`)
 
@@ -265,8 +265,8 @@ stateDiagram-v2
 
 ## 5. Decisões em Aberto / Backlog Futuro
 
+- **Soft delete global em todos os CRUDs (`RN-GER-01`)**: registrado para implementação futura em todas as entidades via `BaseEntity.ativo`, incluindo inativação sincronizada no Keycloak (`RN-USR-07`) e definição de consulta/reativação de inativos pelo `admin`.
 - **Autoedição de perfil (`PUT /usuarios/me`)**: adiada para revisão futura (quais campos o próprio cliente poderá editar e eventual sincronização de e-mail com o Keycloak).
-- **Consulta e reativação de registros inativos pelo `admin`**: adiada para revisão futura (ex.: `?incluirInativos=true` e `PATCH /{id}/reativar`).
 - **Armazenamento S3 com SeaweedFS + WebP**: implementação futura no Docker Compose + frontend convertendo uploads para WebP (deixando a abstração `ImagemStorageService` pavimentada).
 - **Pagamento real, frete e cupons**: fora do MVP atual (status `PAGO`/`ENVIADO` gerenciados pelo `admin`); gateway de pagamento, cálculo de frete e descontos ficam no backlog futuro.
 - **Wishlist**: fora do escopo atual, reservada para backlog futuro.

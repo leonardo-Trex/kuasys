@@ -16,8 +16,6 @@ public interface UsuarioService {
 
     List<UsuarioResponseDTO> findByNome(String nome);
 
-    UsuarioResponseDTO findByLogin(String login);
-
     UsuarioResponseDTO findByEmail(String email);
 
     void delete(Long id);

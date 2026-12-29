@@ -65,6 +65,10 @@ public class Colecao extends BaseEntity {
         this.dataFimPublicacao = dataFimPublicacao;
     }
 
+    public boolean isCompleta() {
+        return this.dataFimPublicacao != null;
+    }
+
     public Editora getEditora() {
         return editora;
     }

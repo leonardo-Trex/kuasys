@@ -174,7 +174,7 @@ class EnderecoServiceOwnershipTest {
     }
 
     private static EnderecoResponseDTO novaResposta(Long id, Long usuarioId) {
-        return new EnderecoResponseDTO(id, "Rua Nova", "100", "Casa", "Centro", "Palmas", "TO", "77000-000", usuarioId);
+        return new EnderecoResponseDTO(id, "Rua Nova", "100", "Casa", "Centro", "Palmas", "TO", "77000-000", true, usuarioId);
     }
 
     private static Endereco novoEndereco(Long id, Usuario usuario) {

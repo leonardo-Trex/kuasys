@@ -35,7 +35,7 @@ As constantes ficam centralizadas em `br.unitins.security.Roles` e mapeadas em `
 | `EditoraResource` (`/editoras`) | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
 | `ColecaoResource` (`/colecoes`) | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
 | `QuadrinistaResource` (`/quadrinistas`) | `GET /`, `GET /{id}` | — | `POST /`, `PUT /{id}`, `DELETE /{id}` |
-| `UsuarioResource` (`/usuarios`) | `POST /` (autocadastro) | `GET /me` | `GET /`, `GET /{id}`, `GET /nome/{nome}`, `GET /login/{login}`, `GET /email/{email}`, `DELETE /{id}` |
+| `UsuarioResource` (`/usuarios`) | `POST /` (autocadastro) | `GET /me` | `GET /`, `GET /{id}`, `GET /nome/{nome}`, `GET /email/{email}`, `DELETE /{id}` |
 | `EnderecoResource` (`/enderecos`) | — | `GET /me`, `GET /{id}`, `GET /usuario/{usuarioId}`, `POST /`, `PUT /{id}` *(com ownership)* | `GET /` |
 | `PedidoResource` (`/pedidos`) | — | `GET /me`, `GET /{id}`, `POST /` *(com ownership)* | `GET /` |
 

@@ -7,6 +7,7 @@ import br.unitins.model.Quadrinho;
 import br.unitins.model.enums.GeneroQuadrinho;
 import br.unitins.repository.QuadrinhoRepository;
 import io.quarkus.hibernate.orm.panache.PanacheQuery;
+import jakarta.ws.rs.NotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
@@ -18,6 +19,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -143,11 +145,24 @@ class QuadrinhoServiceTest {
 
     @Test
     void delete_deveExcluirQuadrinhoPeloId() {
+        when(repository.deleteById(12L)).thenReturn(true);
+
         service.delete(12L);
 
         verify(repository).deleteById(12L);
         verifyNoMoreInteractions(repository);
         verifyNoMoreInteractions(mapper);
+    }
+
+    @Test
+    void findByIdUpdateEDelete_devemLancarNotFoundQuandoQuadrinhoNaoExistir() {
+        when(repository.findById(999L)).thenReturn(null);
+        when(repository.deleteById(999L)).thenReturn(false);
+        QuadrinhoCreateDTO dto = new QuadrinhoCreateDTO("Titulo", "Sinopse", GeneroQuadrinho.ACAO);
+
+        assertThrows(NotFoundException.class, () -> service.findById(999L));
+        assertThrows(NotFoundException.class, () -> service.update(999L, dto));
+        assertThrows(NotFoundException.class, () -> service.delete(999L));
     }
 
     private Quadrinho novoQuadrinho(String titulo, GeneroQuadrinho genero) {

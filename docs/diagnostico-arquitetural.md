@@ -10,41 +10,32 @@
 
 | ID | Severidade | Localização | Problema Identificado | Impacto |
 |---|---|---|---|---|
-| **BUG-01** | Crítica | `UsuarioRepository.findByLogin` (`src/main/java/br/unitins/repository/UsuarioRepository.java:20-23`) | Executa `find("login", login)`, mas a entidade `Usuario` **não possui o atributo `login`** (apenas `email`, `cpf`, `nome` e `keycloakId`). | Qualquer chamada a `GET /usuarios/login/{login}` falha em runtime com erro de consulta HQL/JPQL do Hibernate (`500`). |
-| **BUG-02** | Crítica | `UsuarioServiceImpl.create` (`src/main/java/br/unitins/service/UsuarioServiceImpl.java:60-66`) | Não chama `KeycloakService.cadastrarUsuario`, descarta `UsuarioCreateDTO.senha()` e persiste `Usuario` com `keycloakId == null`, violando `@Column(nullable = false)` em `tb_usuario.keycloak_id`. | `POST /usuarios` falha ao persistir no PostgreSQL (`500`) e nunca cria a conta no Keycloak. |
-| **BUG-03** | Crítica | `PedidoServiceImpl.createPedido` (`src/main/java/br/unitins/service/PedidoServiceImpl.java:53-91`) | Não verifica se `Edicao.estoque` comporta a quantidade solicitada, não decrementa o estoque e não valida `quantidade <= 0` nem `edicao.getPreco() == null`. | Possibilidade de overselling (venda sem estoque), pedidos com quantidade zero/negativa e `NullPointerException`. |
-| **BUG-04** | Alta | `QuadrinistaResource.alterar` (`src/main/java/br/unitins/resource/QuadrinistaResource.java:70-79`) | Método `PUT /quadrinistas/{id}` retorna `200 OK` sem chamar nenhum serviço (código comentado com `TODO`). | Falso positivo para o cliente: aparenta sucesso, mas nenhum dado é alterado. |
-| **BUG-05** | Alta | `StatusPedidoConverter` + `Pedido.statusPedido` (`src/main/java/br/unitins/converter/StatusPedidoConverter.java`, `src/main/java/br/unitins/model/Pedido.java:31-35`) | `StatusPedidoConverter` não tem `@Converter` (ao contrário dos demais converters) e `Pedido.statusPedido` declara `@Column(length = 50)` enquanto o conversor retorna `Long`. | Inconsistência de mapeamento JPA/DDL e risco de comportamento divergente entre ambientes/dialetos. |
-| **BUG-06** | Alta | `EdicaoServiceImpl.create` / `update` (`src/main/java/br/unitins/service/EdicaoServiceImpl.java:67-105`) | Não valida se `editoraId`, `quadrinhoId`, `colecaoId` ou `tipoCapaId` existem; `update` não atualiza `estoque` nem `nomeImagem` e lança `NullPointerException` se `id` não existir. | Criação de edições com associações nulas/inválidas, impossibilidade de atualizar estoque/imagem via `PUT` e erros `500`. |
-| **BUG-07** | Alta | `UsuarioServiceImpl.delete` (`src/main/java/br/unitins/service/UsuarioServiceImpl.java:90-95`) | Exclui apenas no banco local (`repository.deleteById(id)`) sem remover ou desativar o usuário no Keycloak (`KeycloakService.deletarUsuario`). | Usuário deletado no banco continua conseguindo emitir JWT válido no Keycloak (estado dessincronizado). |
-| **BUG-08** | Média | `findById` / `update` / `delete` nos Services de catálogo e usuário (`ColecaoServiceImpl`, `EdicaoServiceImpl`, `EditoraServiceImpl`, `QuadrinhoServiceImpl`, `QuadrinistaServiceImpl`, `UsuarioServiceImpl`) | `findById` não verifica `null` (retornando `200 OK` com corpo vazio); `update` não verifica `null` (lançando `NullPointerException` -> `500`); `delete` ignora o retorno booleano de `deleteById` (retornando `204` mesmo quando ID não existe). | Semântica HTTP incorreta e falhas não tratadas em cenários comuns de cliente. |
+| **BUG-01** | Crítica *(resolvida — Fase 1A)* | `UsuarioRepository` / `UsuarioResource` | Endpoint `GET /usuarios/login/{login}` e `findByLogin` removidos na Fase 1A. | Resolvido. |
+| **BUG-02** | Crítica *(resolvida — Fase 1A)* | `UsuarioServiceImpl.create` | Integrado com `KeycloakService.cadastrarUsuario(..., Perfil.USUARIO)` com checagem prévia de unicidade (`409`) e rollback compensatório no Keycloak. | Resolvido. |
+| **BUG-03** | Crítica | `PedidoServiceImpl.createPedido` (`src/main/java/br/unitins/service/PedidoServiceImpl.java:53-91`) | Validação de `quantidade > 0` foi ativada via Bean Validation na Fase 1A, mas ainda não verifica nem decrementa `Edicao.estoque` (previsto na Fase 2 com `@Version`). | Possibilidade de overselling (venda sem estoque). |
+| **BUG-04** | Alta *(resolvida — Fase 1A)* | `QuadrinistaResource.alterar` / `QuadrinistaServiceImpl.update` | Implementado `update` completo com validação `404` e `@Valid`. | Resolvido. |
+| **BUG-05** | Alta *(resolvida — Fase 1A)* | `StatusPedidoConverter` + `Pedido.statusPedido` | Adicionado `@Converter(autoApply = true)` e removido `length = 50` da coluna `Long`. | Resolvido. |
+| **BUG-06** | Alta *(resolvida — Fase 1A)* | `EdicaoServiceImpl.create` / `update` | Valida existência de `Editora`, `Quadrinho`, `Colecao` (opcional) e `TipoCapa`, e atualiza `estoque` no `update`. | Resolvido. |
+| **BUG-07** | Alta *(resolvida — Fase 1A)* | `UsuarioServiceImpl.delete` | Sincronizado com `KeycloakService.deletarUsuario(keycloakId)` na Fase 1A (evoluirá para soft delete na Fase 2). | Resolvido. |
+| **BUG-08** | Média *(resolvida — Fase 1A)* | Services de catálogo e usuário | Todos os `findById`, `update` e `delete` agora lançam `NotFoundException` (`404`) em `ProblemDetail`. | Resolvido. |
 
 ---
 
 ## 2. Inconsistências de Contratos (DTOs, Mappers e API)
 
-1. **`ColecaoUpdateDTO` órfão**: existe `src/main/java/br/unitins/dto/colecao/ColecaoUpdateDTO.java` (com os mesmos campos de `ColecaoCreateDTO`), mas `ColecaoResource.alterar` e `ColecaoService.update` continuam usando `ColecaoCreateDTO`.
-2. **Assimetria em `EdicaoCreateDTO` vs. `EdicaoResponseDTO`**:
-   - Entrada usa `nomeEdicao`, saída usa `nome` (mapeado manualmente em `EdicaoMapper`).
-   - `EdicaoResponseDTO` expõe **ambos** `Long tipoCapaId` e `TipoCapa tipoCapa` (redundante) e **omite** `estoque` e `nomeImagem` (impedindo o frontend de exibir disponibilidade e capa da edição!).
-3. **Inconsistência em `PedidoResponseDTO`**:
-   - `usuarioId` está tipado como `String` em vez de `Long` (diferente de `EnderecoResponseDTO`, que usa `Long`).
-   - Não expõe a lista de itens do pedido (`List<ItemPedidoDTO> itens` está comentado).
-   - Possui comentário `FIXME` indicando inconsistência histórica no mapeamento de `statusPedidoId`.
-4. **Omissões em DTOs de resposta**:
-   - `ColecaoResponseDTO` não inclui `editora` nem o campo calculado `isCompleta`.
-   - `EnderecoResponseDTO` omite `isPrincipal` (comentado).
-   - `CreditoResponseDTO` contém apenas `String funcao` (sem referência ao `Quadrinho` ou `Quadrinista`).
-5. **Métodos stub / código morto em interfaces e implementações**:
-   - `PedidoService.finalizarCompra(String usuarioId)` retorna `null`.
-   - `UsuarioServiceImpl.update(Long id, UsuarioCreateDTO usuario)` retorna `null` e não está declarado em `UsuarioService`.
-   - `CreditoServiceImpl.java` e `CarrinhoRepository.java` estão 100% comentados.
-   - `Pedido.tokenSessao` existe na tabela `tb_pedido`, mas nunca é lido nem gravado.
+1. ~~`ColecaoUpdateDTO` órfão~~ *(resolvido na Fase 1B — removido)*.
+2. ~~Assimetria em `EdicaoCreateDTO` vs. `EdicaoResponseDTO`~~ *(resolvido na Fase 1B — `nome` unificado, `nomeImagem` removido temporariamente, `estoque` exposto e `tipoCapaId` redundante removido)*.
+3. ~~Inconsistência em `PedidoResponseDTO`~~ *(resolvido na Fase 1B — `usuarioId` como `Long`, `StatusPedido` tipado e lista `itens` via `ItemPedidoResponseDTO`)*.
+4. ~~Omissões em `ColecaoResponseDTO` e `EnderecoResponseDTO`~~ *(resolvido na Fase 1B — `editora`/`completa` e `principal` expostos)*. Ainda pendente na Fase 2: `CreditoResponseDTO` (hoje contém apenas `String funcao`).
+5. **Código inacabado ainda pendente (Fase 2)**:
+   - ~~`PedidoService.finalizarCompra` e `UsuarioServiceImpl.update`~~ *(removidos na Fase 1B)*.
+   - `CreditoServiceImpl.java` e `CarrinhoRepository.java` estão 100% comentados (serão reimplementados na Fase 2: `Credito` com `FuncaoCredito` e `Carrinho` em Redis).
+   - `Pedido.tokenSessao` existe na tabela `tb_pedido` (será removido na Fase 2 com o carrinho autenticado no Redis).
    - `Usuario.perfil` é `@Transient` e sem setter (sempre `null`).
-6. **Divergência no domínio `Pedido` × `Endereco`**:
-   - Não há vínculo entre `Pedido` e `Endereco` (nem snapshot do endereço de entrega), inviabilizando o fluxo de envio físico de um e-commerce.
-7. **Redundância estrutural em `Edicao` × `Colecao` × `Editora`**:
-   - `Edicao` possui FK direta para `editora_id` e também para `colecao_id`, sendo que `Colecao` já possui `editora_id`. Sem regra explícita de validação, uma edição pode apontar para uma editora diferente da coleção à qual pertence.
+6. **Divergência no domínio `Pedido` × `Endereco`** *(previsto na Fase 2)*:
+   - Não há vínculo/snapshot entre `Pedido` e `Endereco` de entrega.
+7. **Redundância estrutural em `Edicao` × `Colecao` × `Editora`** *(previsto na Fase 2)*:
+   - Ainda pendente validar `edicao.editora == colecao.editora` quando `colecao` é informada (`RN-CAT-07`).
 
 ---
 

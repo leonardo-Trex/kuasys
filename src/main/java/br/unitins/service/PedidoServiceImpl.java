@@ -46,11 +46,6 @@ public class PedidoServiceImpl implements PedidoService {
     PedidoRepository pedidoRepository;
 
     @Override
-    public PedidoResponseDTO finalizarCompra(String usuarioId) {
-        return null;
-    }
-
-    @Override
     @Transactional
     public PedidoResponseDTO createPedido(PedidoCreateDTO dto) {
         if (dto == null || dto.itens() == null || dto.itens().isEmpty()) {

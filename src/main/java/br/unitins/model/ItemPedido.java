@@ -57,7 +57,10 @@ public class ItemPedido extends BaseEntity {
         this.pedido = pedido;
     }
 
-    BigDecimal calcularSubTotal() {
+    public BigDecimal calcularSubTotal() {
+        if (precoUnitario == null || quantidade == null) {
+            return BigDecimal.ZERO;
+        }
         return precoUnitario.multiply(BigDecimal.valueOf(quantidade));
     }
 

@@ -6,6 +6,7 @@ import br.unitins.security.Roles;
 import br.unitins.service.interfaces.PedidoService;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
+import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -50,7 +51,7 @@ public class PedidoResource {
 
     @POST
     @RolesAllowed({Roles.USER, Roles.ADMIN})
-    public Response criarPedido(PedidoCreateDTO dto) {
+    public Response criarPedido(@Valid PedidoCreateDTO dto) {
 
         PedidoResponseDTO responseDTO = pedidoService.createPedido(dto);
 

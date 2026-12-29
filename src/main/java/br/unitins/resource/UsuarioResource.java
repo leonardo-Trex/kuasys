@@ -7,6 +7,7 @@ import br.unitins.service.interfaces.UsuarioService;
 import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
+import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -63,14 +64,6 @@ public class UsuarioResource {
     }
 
     @GET
-    @Path("/login/{login}")
-    @RolesAllowed(Roles.ADMIN)
-    public Response buscarPorLogin(@PathParam("login") String login) {
-
-        return Response.ok(service.findByLogin(login)).build();
-    }
-
-    @GET
     @Path("/email/{email}")
     @RolesAllowed(Roles.ADMIN)
     public Response buscarPorEmail(@PathParam("email") String email) {
@@ -82,8 +75,7 @@ public class UsuarioResource {
 
     @POST
     @PermitAll
-//    TODO: validação aqui
-    public Response incluir(UsuarioCreateDTO dto) {
+    public Response incluir(@Valid UsuarioCreateDTO dto) {
 
         UsuarioResponseDTO criado = service.create(dto);
         return Response.status(Response.Status.CREATED)

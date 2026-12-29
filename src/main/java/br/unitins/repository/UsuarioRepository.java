@@ -13,13 +13,11 @@ public class UsuarioRepository implements PanacheRepository<Usuario> {
     }
 
     public Usuario findByEmail(String email) {
-
         return find("email", email).firstResult();
     }
 
-    public Usuario findByLogin(String login) {
-        
-        return find("login", login).firstResult();
+    public Usuario findByCpf(String cpf) {
+        return find("cpf", cpf).firstResult();
     }
 
     public Usuario findByKeycloakId(String keycloakId) {

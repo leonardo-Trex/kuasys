@@ -9,6 +9,7 @@ import br.unitins.model.BaseEntity;
 import br.unitins.model.Edicao;
 import br.unitins.model.Pedido;
 import br.unitins.model.Usuario;
+import br.unitins.model.enums.StatusPedido;
 import br.unitins.repository.EdicaoRepository;
 import br.unitins.repository.PedidoRepository;
 import br.unitins.security.CurrentUserService;
@@ -63,7 +64,7 @@ public class PedidoServiceTest {
         ItemPedidoCreateDTO item = new ItemPedidoCreateDTO(1L, 2);
         PedidoCreateDTO pedidoDTO = new PedidoCreateDTO(List.of(item));
         PedidoResponseDTO resposta = new PedidoResponseDTO(
-                10L, "1", LocalDateTime.now(), 1L, "PENDENTE", new BigDecimal("40.00")
+                10L, 1L, LocalDateTime.now(), StatusPedido.PENDENTE, new BigDecimal("40.00"), List.of()
         );
 
         when(currentUserService.getUsuarioAutenticado()).thenReturn(usuario);
@@ -106,7 +107,7 @@ public class PedidoServiceTest {
         Usuario joao = novoUsuario(1L, "kc-joao");
         Pedido pedido = new Pedido(joao);
         PedidoResponseDTO resposta = new PedidoResponseDTO(
-                10L, "1", LocalDateTime.now(), 1L, "PENDENTE", new BigDecimal("40.00")
+                10L, 1L, LocalDateTime.now(), StatusPedido.PENDENTE, new BigDecimal("40.00"), List.of()
         );
 
         when(currentUserService.getUsuarioAutenticado()).thenReturn(joao);
@@ -124,7 +125,7 @@ public class PedidoServiceTest {
         Usuario joao = novoUsuario(1L, "kc-joao");
         Pedido pedido = new Pedido(joao);
         PedidoResponseDTO resposta = new PedidoResponseDTO(
-                10L, "1", LocalDateTime.now(), 1L, "PENDENTE", new BigDecimal("40.00")
+                10L, 1L, LocalDateTime.now(), StatusPedido.PENDENTE, new BigDecimal("40.00"), List.of()
         );
 
         when(pedidoRepository.findById(10L)).thenReturn(pedido);

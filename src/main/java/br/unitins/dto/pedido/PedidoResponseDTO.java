@@ -1,20 +1,19 @@
 package br.unitins.dto.pedido;
 
+import br.unitins.dto.itempedido.ItemPedidoResponseDTO;
+import br.unitins.model.enums.StatusPedido;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record PedidoResponseDTO(
         Long id,
-        String usuarioId,
-//      TODO: vai ser necessário somente na integração do keycloak
-//        String tokenSessao,
+        Long usuarioId,
         LocalDateTime dataPedido,
-//        FIXME esse cara chego null, acho que pode ser o mapper
-        Long statusPedidoId,
-        String statusPedido,
-        BigDecimal valorTotal
-//      TODO isso vai ficar pra daqui a pouco
-//        List<ItemPedidoDTO> itens
+        StatusPedido statusPedido,
+        BigDecimal valorTotal,
+        List<ItemPedidoResponseDTO> itens
 ) {
 
 }

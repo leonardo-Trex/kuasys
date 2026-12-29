@@ -9,6 +9,7 @@ import br.unitins.service.interfaces.QuadrinistaService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.NotFoundException;
 
 import java.util.List;
 
@@ -32,6 +33,9 @@ public class QuadrinistaServiceImpl implements QuadrinistaService {
     public QuadrinistaResponseDTO findById(Long id) {
 
         Quadrinista q = repository.findById(id);
+        if (q == null) {
+            throw new NotFoundException("Quadrinista não encontrado.");
+        }
         return mapper.toResponseDTO(q);
     }
 
@@ -50,26 +54,26 @@ public class QuadrinistaServiceImpl implements QuadrinistaService {
         repository.persist(q);
         return mapper.toResponseDTO(q);
     }
-    
 
-//  TODO:  Consertar esse cara quando existir o UpdateDTO.
-//    @Override
-//    @Transactional
-//    public void update(Long id, Quadrinista quadrinista) {
-//
-//        Quadrinista q = repository.findById(id);
-//        p.setNome(quadrinista.getNome());
-//        p.setNacionalidade(quadrinista.getNacionalidade());
-//        p.setDataNascimento(quadrinista.getDataNascimento());
-//
-//    }
-
+    @Override
+    @Transactional
+    public void update(Long id, QuadrinistaCreateDTO dto) {
+        Quadrinista q = repository.findById(id);
+        if (q == null) {
+            throw new NotFoundException("Quadrinista não encontrado.");
+        }
+        q.setNome(dto.nome());
+        q.setNacionalidade(dto.nacionalidade());
+        q.setDataNascimento(dto.dataNascimento());
+    }
 
     @Override
     @Transactional
     public void delete(Long id) {
 
-        repository.deleteById(id);
+        if (!repository.deleteById(id)) {
+            throw new NotFoundException("Quadrinista não encontrado.");
+        }
     }
 
 }

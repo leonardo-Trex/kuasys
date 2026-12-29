@@ -7,6 +7,7 @@ import br.unitins.service.interfaces.QuadrinistaService;
 import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
+import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -55,7 +56,7 @@ public class QuadrinistaResource {
 
     @POST
     @RolesAllowed(Roles.ADMIN)
-    public Response incluir(QuadrinistaCreateDTO dto) {
+    public Response incluir(@Valid QuadrinistaCreateDTO dto) {
 
         QuadrinistaResponseDTO response = service.create(dto);
         return Response
@@ -67,9 +68,8 @@ public class QuadrinistaResource {
     @PUT
     @Path("/{id}")
     @RolesAllowed(Roles.ADMIN)
-    public Response alterar(@PathParam("id") Long id, QuadrinistaCreateDTO dto) {
-//        TODO: Consertar esse cara quando o UpdateDTO existir
-//        service.update(id, QuadrinistaMapper.toEntity(dto));
+    public Response alterar(@PathParam("id") Long id, @Valid QuadrinistaCreateDTO dto) {
+        service.update(id, dto);
 
         return Response
                 .ok()

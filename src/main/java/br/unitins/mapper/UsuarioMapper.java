@@ -16,6 +16,18 @@ public interface UsuarioMapper {
     @Mapping(target = "enderecos", ignore = true)
     Usuario toEntity(UsuarioCreateDTO dto);
 
+    default Usuario toEntity(UsuarioCreateDTO dto, String keycloakId) {
+        if (dto == null) {
+            return null;
+        }
+        Usuario usuario = new Usuario(keycloakId);
+        usuario.setNome(dto.nome());
+        usuario.setEmail(dto.email());
+        usuario.setCpf(dto.cpf());
+        usuario.setTelefone(dto.telefone());
+        return usuario;
+    }
+
     UsuarioResponseDTO toResponseDTO(Usuario usuario);
 
     List<UsuarioResponseDTO> toResponseDTO(List<Usuario> usuarios);

@@ -25,38 +25,37 @@
 
 ---
 
-## Fase 1A — Correção de Bugs Latentes, Validação e Tratamento Global de Erros
+## Fase 1A — Correção de Bugs Latentes, Validação e Tratamento Global de Erros *(Concluída)*
 
 ### Correções de Bugs Latentes
-- [ ] **BUG-01**: Remover `GET /usuarios/login/{login}`, `UsuarioService.findByLogin` e `UsuarioRepository.findByLogin` (o login no Keycloak já é o `email`, coberto por `GET /usuarios/email/{email}`).
-- [ ] **BUG-02 / BUG-07**: Integrar `UsuarioServiceImpl.create` e `delete` com `KeycloakService` (criação transacional com rollback compensatório no Keycloak + sincronização de desativação/exclusão).
-- [ ] **BUG-04**: Implementar `QuadrinistaService.update` e `PUT /quadrinistas/{id}` (ou remover o endpoint stub que retorna `200 OK` sem efeito).
-- [ ] **BUG-05**: Adicionar `@Converter(autoApply = true)` em `StatusPedidoConverter` e corrigir a definição de coluna em `Pedido.statusPedido`.
-- [ ] **BUG-06**: Validar IDs de associações em `EdicaoServiceImpl.create`/`update` e incluir atualização de `estoque` no `update`.
-- [ ] **BUG-08**: Tratar `null` em `findById`, `update` e `delete` de todos os services (retornando `404 Not Found` em vez de `200` vazio ou `500` NPE).
+- [x] **BUG-01**: Remover `GET /usuarios/login/{login}`, `UsuarioService.findByLogin` e `UsuarioRepository.findByLogin` (o login no Keycloak já é o `email`, coberto por `GET /usuarios/email/{email}`).
+- [x] **BUG-02 / BUG-07**: Integrar `UsuarioServiceImpl.create` e `delete` com `KeycloakService` (criação transacional com rollback compensatório no Keycloak + sincronização de exclusão).
+- [x] **BUG-04**: Implementar `QuadrinistaService.update` e `PUT /quadrinistas/{id}`.
+- [x] **BUG-05**: Adicionar `@Converter(autoApply = true)` em `StatusPedidoConverter` e corrigir a definição de coluna em `Pedido.statusPedido`.
+- [x] **BUG-06**: Validar IDs de associações em `EdicaoServiceImpl.create`/`update` e incluir atualização de `estoque` no `update`.
+- [x] **BUG-08**: Tratar `null` em `findById`, `update` e `delete` de todos os services (retornando `404 Not Found` em vez de `200` vazio ou `500` NPE), incluindo validação e associação de `Editora` em `ColecaoServiceImpl.create`.
 
 ### Validação e Tratamento de Erros *(integra `TODO_REFACTOR.md`)*
-- [ ] Aplicar **Bean Validation** (`@NotBlank`, `@NotNull`, `@Positive`, `@PositiveOrZero`, `@Email`, `@Size`) em todos os DTOs de entrada e adicionar `@Valid` em `UsuarioResource`, `QuadrinistaResource` e `PedidoResource`.
-- [ ] Implementar validação customizada de **CPF**, **CEP** e **ISBN**.
-- [ ] Criar `ExceptionMapper`s globais padronizados em `ProblemDetail` (RFC 7807) para `ConstraintViolationException`, `NotFoundException`, `ForbiddenException` e conflitos de unicidade/FK (`409 Conflict`).
+- [x] Aplicar **Bean Validation** (`@NotBlank`, `@NotNull`, `@Positive`, `@PositiveOrZero`, `@Email`, `@Size`, `@PastOrPresent`, `@Pattern`, `@NotEmpty`) em todos os DTOs de entrada e adicionar `@Valid` em `UsuarioResource`, `QuadrinistaResource` e `PedidoResource`.
+- [x] Implementar validação de **CPF** (`@CPF`), **CNPJ** (`@CNPJ`), **CEP** (`@Cep`) e **ISBN** (`@Isbn`).
+- [x] Criar `ExceptionMapper`s globais padronizados em `ProblemDetail` (RFC 7807) para `ConstraintViolationException` (`400`), `NotFoundException` (`404`), `ForbiddenException` (`403`), `ConflictException` (`409`) e `PersistenceException` (violação de unicidade/FK -> `409 Conflict`).
 
 ---
 
-## Fase 1B — Alinhamento de Contratos DTO / API e Limpeza
+## Fase 1B — Alinhamento de Contratos DTO / API e Limpeza *(Concluída)*
 
-- [ ] Desativar/remover temporariamente o campo `nomeImagem` (`Produto`, `EdicaoCreateDTO`) — será substituído futuramente por um ID/chave de objeto retornado pelo **SeaweedFS (S3)** na Fase 4.
-- [ ] Padronizar `EdicaoResponseDTO` (incluir `estoque`, remover duplicidade `tipoCapaId`/`tipoCapa`) e alinhar `nomeEdicao` vs. `nome`.
-- [ ] Padronizar `PedidoResponseDTO` (`usuarioId` como `Long`, incluir lista de itens e verificar `statusPedidoId`).
-- [ ] Decidir destino de `ColecaoUpdateDTO`, incluir `editora`/`isCompleta` em `ColecaoResponseDTO` e expor `principal` em `EnderecoResponseDTO`.
-- [ ] Limpar código morto/comentado (`UsuarioServiceImpl.update`, `PedidoService.finalizarCompra`).
+- [x] Desativar/remover temporariamente o campo `nomeImagem` (`Produto`, `EdicaoCreateDTO`) — será substituído futuramente por um ID/chave de objeto retornado pelo **SeaweedFS (S3)** na Fase 4.
+- [x] Padronizar `EdicaoResponseDTO` (incluir `estoque`, remover duplicidade `tipoCapaId`/`tipoCapa`) e alinhar `nomeEdicao` -> `nome`.
+- [x] Padronizar `PedidoResponseDTO` (`usuarioId` como `Long`, enum tipado `StatusPedido` e lista `itens` via `ItemPedidoResponseDTO`).
+- [x] Remover `ColecaoUpdateDTO`, incluir `editora`/`completa` em `ColecaoResponseDTO` (com validação de `dataFimPublicacao >= dataInicioPublicacao`) e expor `principal` em `EnderecoResponseDTO`.
+- [x] Limpar código morto/comentado (`UsuarioServiceImpl.update`, `PedidoService.finalizarCompra`).
 
 ---
 
 ## Fase 2 — Completude das Regras de Negócio do E-commerce
 
-- [ ] **Soft Delete Global e Concorrência (`RN-GER-01`, `RN-GER-02`)**:
-  - [ ] Adicionar `ativo` (padrão `true`) e `@Version` em `BaseEntity` *(do `TODO_REFACTOR.md`)* e migrar todas as operações `DELETE` para soft delete (`ativo = false`), filtrando registros ativos nas consultas padrão.
-  - [ ] Sincronizar soft delete de `Usuario` desabilitando a conta correspondente no Keycloak (`RN-USR-07`).
+- [ ] **Concorrência Otimista (`RN-GER-02`)**:
+  - [ ] Adicionar `@Version` em `BaseEntity` *(do `TODO_REFACTOR.md`)* para proteger atualizações concorrentes de estoque e pedidos.
 - [ ] **Estoque, Endereço e Ciclo de Vida do Pedido (`RN-PED-06` a `RN-PED-09`)**:
   - [ ] Validar `quantidade > 0`, disponibilidade e baixar `Edicao.estoque` atomicamente no `POST /pedidos`, com estorno automático ao cancelar.
   - [ ] Implementar job agendado (`quarkus-scheduler`) para cancelar automaticamente pedidos em `PENDENTE`/`AGUARDANDO_PAGAMENTO` há mais de **24 horas**, estornando o estoque.
@@ -69,12 +68,12 @@
   - [ ] Substituir o `CarrinhoRepository` JPA comentado pela implementação Redis, expor `/carrinho` (`user`/`admin`) e integrar checkout com `Pedido` (limpando a chave Redis após confirmação da transação e removendo `Pedido.tokenSessao`).
 - [ ] **Gestão Completa de Endereços (`RN-END-05`, `RN-END-06`)**:
   - [ ] Implementar troca de endereço principal (`PATCH /enderecos/{id}/principal`) garantindo exatamente 1 principal ativo por usuário.
-  - [ ] Implementar `DELETE /enderecos/{id}` (soft delete com ownership e reeleição de principal).
+  - [ ] Implementar `DELETE /enderecos/{id}` (com ownership e reeleição de principal).
   - [ ] *(Em aberto para revisão futura)* Definir e implementar autoedição de perfil (`PUT /usuarios/me`).
 - [ ] **Catálogo Completo (`RN-CAT-07` a `RN-CAT-11`)**:
   - [ ] Concluir o módulo de **Créditos** (`FuncaoCredito`: `ROTEIRISTA`, `DESENHISTA`, `ARTE_FINALISTA`, `COLORISTA`, `LETRISTA`, `CAPISTA`, `TRADUTOR`; `CreditoMapper`, `CreditoServiceImpl`, `CreditoResource` com `admin`/`@PermitAll`).
   - [ ] Validar regra `Edicao` × `Colecao` × `Editora` (`colecao` opcional para *one-shots*; se informada, `edicao.editora == colecao.editora`).
-  - [ ] Validar `dataFimPublicacao >= dataInicioPublicacao` e expor `isCompleta` em `ColecaoResponseDTO`.
+  - [x] Validar `dataFimPublicacao >= dataInicioPublicacao` e expor `completa` em `ColecaoResponseDTO` *(antecipado e concluído na Fase 1B)*.
   - [ ] Atualizar `classDiagram.plantuml` para refletir o modelo consolidado. *(Mídia com SeaweedFS/WebP, Wishlist, pagamento real e frete permanecem no backlog futuro.)*
 
 ---
@@ -104,7 +103,8 @@
 - [ ] Testes unitários dos services ainda sem cobertura (`Colecao`, `Edicao`, `Editora`, `Quadrinista`, `Usuario`, `Keycloak`).
 - [ ] Testes dos repositories com PostgreSQL real (DevServices / Testcontainers em perfil dedicado).
 
-### Operação, Frontend (BFF), Mídia Futura e Segurança de Borda
+### Operação, Frontend (BFF), Mídia Futura, Soft Delete e Segurança de Borda
+- [ ] **Soft Delete Global em todos os CRUDs (`RN-GER-01`, `RN-USR-07`)** *(backlog futuro)*: adicionar `ativo` (padrão `true`) em `BaseEntity`, migrar todos os `DELETE` para inativação lógica (`ativo = false`), filtrar registros ativos nas consultas padrão, desabilitar conta no Keycloak ao inativar `Usuario` e definir política de consulta/reativação de inativos pelo `admin`.
 - [ ] Evoluir `quarkus.oidc.application-type` para **`hybrid`** (arquitetura **BFF — Backend-for-Frontend** com cookie `HttpOnly` + suporte a Bearer JWT) utilizando o único client confidencial `kuasys-backend-client` ao conectar o frontend.
 - [ ] Reintroduzir módulo de imagens (`RN-CAT-12`) integrado a **SeaweedFS (S3)** no Docker Compose, aceitando uploads em **WebP** convertidos pelo frontend (com abstração `ImagemStorageService`).
 - [ ] Configurar CORS por perfil, headers de segurança HTTP e rate limiting.

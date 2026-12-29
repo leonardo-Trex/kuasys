@@ -5,10 +5,7 @@ import br.unitins.dto.pedido.PedidoResponseDTO;
 
 import java.util.List;
 
-// TODO: preciso entender esse cara
 public interface PedidoService {
-
-    PedidoResponseDTO finalizarCompra(String usuarioId);
 
     PedidoResponseDTO createPedido(PedidoCreateDTO dto);
 

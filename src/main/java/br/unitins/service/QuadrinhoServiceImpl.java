@@ -9,6 +9,7 @@ import br.unitins.service.interfaces.QuadrinhoService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.NotFoundException;
 
 import java.util.List;
 
@@ -34,6 +35,9 @@ public class QuadrinhoServiceImpl implements QuadrinhoService {
     public QuadrinhoResponseDTO findById(Long id) {
 
         Quadrinho q = repository.findById(id);
+        if (q == null) {
+            throw new NotFoundException("Quadrinho não encontrado.");
+        }
         return mapper.toResponseDTO(q);
     }
 
@@ -59,6 +63,9 @@ public class QuadrinhoServiceImpl implements QuadrinhoService {
     @Transactional
     public void update(Long id, QuadrinhoCreateDTO dto) {
         Quadrinho q = repository.findById(id);
+        if (q == null) {
+            throw new NotFoundException("Quadrinho não encontrado.");
+        }
 
         q.setTitulo(dto.titulo());
         q.setSinopse(dto.sinopse());
@@ -69,6 +76,8 @@ public class QuadrinhoServiceImpl implements QuadrinhoService {
     @Transactional
     public void delete(Long id) {
 
-        repository.deleteById(id);
+        if (!repository.deleteById(id)) {
+            throw new NotFoundException("Quadrinho não encontrado.");
+        }
     }
 }

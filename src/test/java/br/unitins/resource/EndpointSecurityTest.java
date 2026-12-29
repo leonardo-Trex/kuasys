@@ -29,6 +29,38 @@ import static org.mockito.Mockito.when;
 @QuarkusTest
 class EndpointSecurityTest {
 
+    private static final String QUADRINHO_JSON = """
+            {"titulo":"Watchmen","sinopse":"Clássico","genero":"ACAO"}
+            """;
+
+    private static final String EDICAO_JSON = """
+            {"nome":"Watchmen #1","descricao":"Edição definitiva","preco":89.90,"numero":1,"dataPublicacao":"2020-01-01","isbn":"978-0-306-40615-7","tiragem":500,"tipoCapaId":2,"dimensoes":"17x26","colecaoId":1,"editoraId":1,"quadrinhoId":1,"estoque":10}
+            """;
+
+    private static final String EDITORA_JSON = """
+            {"nome":"Panini","cnpj":"11.222.333/0001-81"}
+            """;
+
+    private static final String COLECAO_JSON = """
+            {"nome":"DC Black Label","descricao":"Selo adulto","editoraId":1,"dataInicioPublicacao":"2020-01-01","dataFimPublicacao":null}
+            """;
+
+    private static final String QUADRINISTA_JSON = """
+            {"nome":"Alan Moore","nacionalidade":"Britânico","dataNascimento":"1953-11-18"}
+            """;
+
+    private static final String USUARIO_JSON = """
+            {"nome":"João Silva","email":"joao@email.com","cpf":"529.982.247-25","telefone":"(63) 99999-0000","senha":"SenhaForte123"}
+            """;
+
+    private static final String ENDERECO_JSON = """
+            {"logradouro":"Quadra 104 Sul","numero":"10","complemento":"Casa 1","bairro":"Plano Diretor Sul","cidade":"Palmas","estado":"TO","cep":"77000-000"}
+            """;
+
+    private static final String PEDIDO_JSON = """
+            {"itens":[{"edicaoId":1,"quantidade":2}]}
+            """;
+
     @InjectMock
     QuadrinhoService quadrinhoService;
 
@@ -84,10 +116,6 @@ class EndpointSecurityTest {
         assertEquals(Roles.USER, Perfil.USUARIO.getKeycloakRole());
     }
 
-    // =========================================================================
-    // Cenário 1: Visitante anônimo (sem autenticação)
-    // =========================================================================
-
     @Test
     void anonimoDeveAcessarEndpointsPublicos() {
         given().when().get("/quadrinhos").then().statusCode(200);
@@ -107,14 +135,13 @@ class EndpointSecurityTest {
         given().when().get("/public.pem").then().statusCode(404);
 
         // Autocadastro de usuário é público
-        given().contentType(ContentType.JSON).body("{}")
+        given().contentType(ContentType.JSON).body(USUARIO_JSON)
                 .when().post("/usuarios")
                 .then().statusCode(201);
     }
 
     @Test
     void anonimoDeveReceber401EmEndpointsProtegidos() {
-        // Escrita de catálogo (admin)
         given().contentType(ContentType.JSON).body("{}").when().post("/quadrinhos").then().statusCode(401);
         given().contentType(ContentType.JSON).body("{}").when().put("/quadrinhos/1").then().statusCode(401);
         given().when().delete("/quadrinhos/1").then().statusCode(401);
@@ -135,16 +162,13 @@ class EndpointSecurityTest {
         given().contentType(ContentType.JSON).body("{}").when().put("/quadrinistas/1").then().statusCode(401);
         given().when().delete("/quadrinistas/1").then().statusCode(401);
 
-        // Gestão de usuários (admin e /me)
         given().when().get("/usuarios").then().statusCode(401);
         given().when().get("/usuarios/me").then().statusCode(401);
         given().when().get("/usuarios/1").then().statusCode(401);
         given().when().get("/usuarios/nome/joao").then().statusCode(401);
-        given().when().get("/usuarios/login/joao").then().statusCode(401);
         given().when().get("/usuarios/email/joao@email.com").then().statusCode(401);
         given().when().delete("/usuarios/1").then().statusCode(401);
 
-        // Endereços (admin / user+admin)
         given().when().get("/enderecos").then().statusCode(401);
         given().when().get("/enderecos/me").then().statusCode(401);
         given().when().get("/enderecos/1").then().statusCode(401);
@@ -152,16 +176,11 @@ class EndpointSecurityTest {
         given().contentType(ContentType.JSON).body("{}").when().post("/enderecos").then().statusCode(401);
         given().contentType(ContentType.JSON).body("{}").when().put("/enderecos/1").then().statusCode(401);
 
-        // Pedidos (admin / user+admin)
         given().when().get("/pedidos").then().statusCode(401);
         given().when().get("/pedidos/me").then().statusCode(401);
         given().when().get("/pedidos/1").then().statusCode(401);
         given().contentType(ContentType.JSON).body("{}").when().post("/pedidos").then().statusCode(401);
     }
-
-    // =========================================================================
-    // Cenário 2: Usuário autenticado com role "user"
-    // =========================================================================
 
     @Test
     @TestSecurity(user = "cliente", roles = Roles.USER)
@@ -176,18 +195,17 @@ class EndpointSecurityTest {
         given().when().get("/enderecos/me").then().statusCode(200);
         given().when().get("/enderecos/1").then().statusCode(200);
         given().when().get("/enderecos/usuario/1").then().statusCode(200);
-        given().contentType(ContentType.JSON).body("{}").when().post("/enderecos").then().statusCode(201);
-        given().contentType(ContentType.JSON).body("{}").when().put("/enderecos/1").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(ENDERECO_JSON).when().post("/enderecos").then().statusCode(201);
+        given().contentType(ContentType.JSON).body(ENDERECO_JSON).when().put("/enderecos/1").then().statusCode(200);
 
         given().when().get("/pedidos/me").then().statusCode(200);
         given().when().get("/pedidos/1").then().statusCode(200);
-        given().contentType(ContentType.JSON).body("{}").when().post("/pedidos").then().statusCode(201);
+        given().contentType(ContentType.JSON).body(PEDIDO_JSON).when().post("/pedidos").then().statusCode(201);
     }
 
     @Test
     @TestSecurity(user = "cliente", roles = Roles.USER)
     void usuarioComumDeveReceber403EmEndpointsDeAdmin() {
-        // Escrita de catálogo
         given().contentType(ContentType.JSON).body("{}").when().post("/quadrinhos").then().statusCode(403);
         given().contentType(ContentType.JSON).body("{}").when().put("/quadrinhos/1").then().statusCode(403);
         given().when().delete("/quadrinhos/1").then().statusCode(403);
@@ -208,72 +226,57 @@ class EndpointSecurityTest {
         given().contentType(ContentType.JSON).body("{}").when().put("/quadrinistas/1").then().statusCode(403);
         given().when().delete("/quadrinistas/1").then().statusCode(403);
 
-        // Gestão de usuários
         given().when().get("/usuarios").then().statusCode(403);
         given().when().get("/usuarios/1").then().statusCode(403);
         given().when().get("/usuarios/nome/joao").then().statusCode(403);
-        given().when().get("/usuarios/login/joao").then().statusCode(403);
         given().when().get("/usuarios/email/joao@email.com").then().statusCode(403);
         given().when().delete("/usuarios/1").then().statusCode(403);
 
-        // Listagem global de endereços e pedidos
         given().when().get("/enderecos").then().statusCode(403);
         given().when().get("/pedidos").then().statusCode(403);
     }
 
-    // =========================================================================
-    // Cenário 3: Administrador autenticado com role "admin"
-    // =========================================================================
-
     @Test
     @TestSecurity(user = "administrador", roles = Roles.ADMIN)
     void adminDeveAcessarTodosOsEndpointsAdministrativosEOperacionais() {
-        // Escrita de catálogo
-        given().contentType(ContentType.JSON).body("{}").when().post("/quadrinhos").then().statusCode(201);
-        given().contentType(ContentType.JSON).body("{}").when().put("/quadrinhos/1").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(QUADRINHO_JSON).when().post("/quadrinhos").then().statusCode(201);
+        given().contentType(ContentType.JSON).body(QUADRINHO_JSON).when().put("/quadrinhos/1").then().statusCode(200);
         given().when().delete("/quadrinhos/1").then().statusCode(204);
 
-        given().contentType(ContentType.JSON).body("{}").when().post("/edicoes").then().statusCode(201);
-        given().contentType(ContentType.JSON).body("{}").when().put("/edicoes/1").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(EDICAO_JSON).when().post("/edicoes").then().statusCode(201);
+        given().contentType(ContentType.JSON).body(EDICAO_JSON).when().put("/edicoes/1").then().statusCode(200);
         given().when().delete("/edicoes/1").then().statusCode(204);
 
-        given().contentType(ContentType.JSON).body("{}").when().post("/editoras").then().statusCode(201);
-        given().contentType(ContentType.JSON).body("{}").when().put("/editoras/1").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(EDITORA_JSON).when().post("/editoras").then().statusCode(201);
+        given().contentType(ContentType.JSON).body(EDITORA_JSON).when().put("/editoras/1").then().statusCode(200);
         given().when().delete("/editoras/1").then().statusCode(204);
 
-        given().contentType(ContentType.JSON).body("{}").when().post("/colecoes").then().statusCode(201);
-        given().contentType(ContentType.JSON).body("{}").when().put("/colecoes/1").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(COLECAO_JSON).when().post("/colecoes").then().statusCode(201);
+        given().contentType(ContentType.JSON).body(COLECAO_JSON).when().put("/colecoes/1").then().statusCode(200);
         given().when().delete("/colecoes/1").then().statusCode(204);
 
-        given().contentType(ContentType.JSON).body("{}").when().post("/quadrinistas").then().statusCode(201);
-        given().contentType(ContentType.JSON).body("{}").when().put("/quadrinistas/1").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(QUADRINISTA_JSON).when().post("/quadrinistas").then().statusCode(201);
+        given().contentType(ContentType.JSON).body(QUADRINISTA_JSON).when().put("/quadrinistas/1").then().statusCode(200);
         given().when().delete("/quadrinistas/1").then().statusCode(204);
 
-        // Gestão de usuários
         given().when().get("/usuarios").then().statusCode(200);
         given().when().get("/usuarios/me").then().statusCode(200);
         given().when().get("/usuarios/1").then().statusCode(200);
         given().when().get("/usuarios/nome/joao").then().statusCode(200);
-        given().when().get("/usuarios/login/joao").then().statusCode(200);
         given().when().get("/usuarios/email/joao@email.com").then().statusCode(200);
         given().when().delete("/usuarios/1").then().statusCode(204);
 
-        // Endereços e pedidos
         given().when().get("/enderecos").then().statusCode(200);
         given().when().get("/enderecos/me").then().statusCode(200);
         given().when().get("/enderecos/1").then().statusCode(200);
         given().when().get("/enderecos/usuario/1").then().statusCode(200);
-        given().contentType(ContentType.JSON).body("{}").when().post("/enderecos").then().statusCode(201);
-        given().contentType(ContentType.JSON).body("{}").when().put("/enderecos/1").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(ENDERECO_JSON).when().post("/enderecos").then().statusCode(201);
+        given().contentType(ContentType.JSON).body(ENDERECO_JSON).when().put("/enderecos/1").then().statusCode(200);
         given().when().get("/pedidos").then().statusCode(200);
         given().when().get("/pedidos/me").then().statusCode(200);
         given().when().get("/pedidos/1").then().statusCode(200);
-        given().contentType(ContentType.JSON).body("{}").when().post("/pedidos").then().statusCode(201);
+        given().contentType(ContentType.JSON).body(PEDIDO_JSON).when().post("/pedidos").then().statusCode(201);
     }
-
-    // =========================================================================
-    // Cenário 4: Usuário autenticado com role desconhecida
-    // =========================================================================
 
     @Test
     @TestSecurity(user = "visitante", roles = "guest")

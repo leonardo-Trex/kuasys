@@ -60,6 +60,7 @@ class OwnershipEndpointTest {
         pedidoMaria = novoPedido(200L, maria, new BigDecimal("80.00"));
 
         Edicao edicao = new Edicao();
+        edicao.setNome("Watchmen #1");
         edicao.setPreco(new BigDecimal("25.00"));
         setId(edicao, 1L);
 
@@ -89,7 +90,8 @@ class OwnershipEndpointTest {
         given().when().get("/enderecos/me")
                 .then().statusCode(200)
                 .body("$", hasSize(1))
-                .body("[0].logradouro", equalTo("Rua do João"));
+                .body("[0].logradouro", equalTo("Rua do João"))
+                .body("[0].principal", equalTo(true));
 
         given().when().get("/enderecos/10")
                 .then().statusCode(200)
@@ -120,7 +122,8 @@ class OwnershipEndpointTest {
 
         given().when().get("/pedidos/100")
                 .then().statusCode(200)
-                .body("usuarioId", equalTo("1"));
+                .body("usuarioId", equalTo(1))
+                .body("statusPedido", equalTo("PENDENTE"));
 
         given().contentType(ContentType.JSON)
                 .body("""
@@ -132,8 +135,12 @@ class OwnershipEndpointTest {
                         """)
                 .when().post("/pedidos")
                 .then().statusCode(201)
-                .body("usuarioId", equalTo("1"))
-                .body("valorTotal", equalTo(50.00f));
+                .body("usuarioId", equalTo(1))
+                .body("statusPedido", equalTo("PENDENTE"))
+                .body("valorTotal", equalTo(50.00f))
+                .body("itens", hasSize(1))
+                .body("itens[0].produtoNome", equalTo("Watchmen #1"))
+                .body("itens[0].subTotal", equalTo(50.00f));
     }
 
     @Test
@@ -192,7 +199,7 @@ class OwnershipEndpointTest {
 
         given().when().get("/pedidos/200")
                 .then().statusCode(200)
-                .body("usuarioId", equalTo("2"));
+                .body("usuarioId", equalTo(2));
     }
 
     @Test

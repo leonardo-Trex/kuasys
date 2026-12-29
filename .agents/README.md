@@ -50,10 +50,6 @@ Este diretório concentra a documentação operacional voltada a LLMs e agentes 
 
 ## 4. Armadilhas Conhecidas (Não Introduzir Regressões)
 
-Antes de alterar áreas sensíveis, considere os problemas já catalogados em [`docs/diagnostico-arquitetural.md`](../docs/diagnostico-arquitetural.md) e [`docs/seguranca.md`](../docs/seguranca.md):
-- `UsuarioRepository.findByLogin` referencia um atributo `login` inexistente em `Usuario` (`BUG-01`).
-- `UsuarioServiceImpl.create` ainda não integra com `KeycloakService` nem preenche `keycloakId` (`BUG-02`).
-- `StatusPedidoConverter` não possui `@Converter` (`BUG-05`).
-- `PedidoServiceImpl.createPedido` ainda não valida/baixa `Edicao.estoque` nem bloqueia `quantidade <= 0` (`BUG-03`).
-- `QuadrinistaResource.alterar` (`PUT /quadrinistas/{id}`) é um stub que retorna `200 OK` sem persistir nada (`BUG-04`).
+Antes de alterar áreas sensíveis, considere os problemas ainda pendentes catalogados em [`docs/diagnostico-arquitetural.md`](../docs/diagnostico-arquitetural.md) e [`docs/seguranca.md`](../docs/seguranca.md):
+- `PedidoServiceImpl.createPedido` ainda não valida/baixa `Edicao.estoque` (`BUG-03`, previsto na Fase 2 com `@Version`).
 - `classDiagram.plantuml` na raiz está desatualizado em relação às entidades reais (ver seção 4 de `docs/diagnostico-arquitetural.md`).
