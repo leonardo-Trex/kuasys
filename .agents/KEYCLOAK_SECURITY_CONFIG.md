@@ -63,6 +63,8 @@ quarkus.keycloak.admin-client.grant-type=client-credentials
 
 Por padrão, o `quarkus-oidc` extrai as roles do access token a partir de `realm_access.roles` e `resource_access.<client-id>.roles`.
 
+> **Decisão arquitetural (Fase 0 / Frontend BFF)**: OIDC e Admin Client serão unificados em **1 único client confidencial** (`kuasys-backend-client`, com *Service Accounts* e *Standard Flow* habilitados). Ao integrar o frontend, o backend atuará como **BFF** migrando `quarkus.oidc.application-type` para `hybrid` (cookie `HttpOnly` para o navegador + Bearer JWT para clientes API).
+
 ## Fluxo de Autenticação e Autorização
 
 1. O cliente envia a requisição com `Authorization: Bearer <JWT>` emitido pelo Keycloak (`kuasys-realm`).

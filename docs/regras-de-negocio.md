@@ -1,6 +1,9 @@
 # Regras de Negócio — Kuasys
 
-> **Propósito deste documento**: consolidar o modelo de domínio e as regras de negócio do e-commerce **Kuasys**, distinguindo com clareza o que **já está implementado** no código atual, o que **está parcialmente implementado** e quais **regras ainda precisam ser especificadas** para a evolução do produto.
+> **Propósito deste documento**: consolidar o modelo de domínio e as regras de negócio oficiais do e-commerce **Kuasys**, distinguindo com clareza o status de cada regra:
+> - **Implementada**: já ativa no código atual.
+> - **Definida (a implementar)**: regra de negócio fechada, pendente de desenvolvimento conforme [Roadmap de Evolução](roadmap-evolucao.md).
+> - **Em aberto**: decisão de produto adiada para revisão futura.
 
 ---
 
@@ -8,11 +11,12 @@
 
 O **Kuasys** é uma API REST de e-commerce especializado em quadrinhos (HQs), construída em **Quarkus 3 / Java 25** com persistência em PostgreSQL e gestão de identidade via Keycloak.
 
-O sistema organiza-se em quatro subdomínios principais:
-1. **Catálogo Editorial**: `Quadrinho`, `Quadrinista`, `Credito`, `Editora`, `Colecao`, `Produto` / `Edicao` e mídia (`ImagemResource`).
-2. **Contas de Usuário**: `Usuario` (espelhado com `keycloak_id`) e `Perfil` (mapeado para roles no Keycloak).
-3. **Endereços de Entrega**: `Endereco` vinculado a `Usuario`.
-4. **Pedidos e Compras**: `Pedido`, `ItemPedido` e `StatusPedido` (com rascunho futuro de `Carrinho`).
+O sistema organiza-se em cinco subdomínios principais:
+1. **Regras Transversais**: ciclo de vida de registros (soft delete global), auditoria básica e controle de concorrência.
+2. **Catálogo Editorial**: `Quadrinho`, `Quadrinista`, `Credito`, `Editora`, `Colecao`, `Produto` / `Edicao` e mídia (`ImagemResource`).
+3. **Contas de Usuário**: `Usuario` (espelhado com `keycloak_id`) e `Perfil` (mapeado para roles no Keycloak).
+4. **Endereços de Entrega**: `Endereco` vinculado a `Usuario`.
+5. **Carrinho e Pedidos**: `Carrinho` (autenticado), `Pedido`, `ItemPedido` e `StatusPedido`.
 
 ---
 
@@ -135,86 +139,114 @@ erDiagram
 | `TipoCapa` | `1: Brochura`, `2: Capa Dura`, `3: Especial`, `4: Luxo` | Persistido via `TipoCapaConverter` (`@Converter(autoApply = true)`). |
 | `StatusPedido` | `1: Pendente`, `2: Aguardando Pagamento`, `3: Pago`, `4: Enviado`, `5: Entregue`, `6: Cancelado` | Conversor `StatusPedidoConverter` sem `@Converter` (ver diagnóstico). |
 | `Perfil` | `1: Admin -> role "admin"`, `2: usuario -> role "user"` | `@Transient` em `Usuario`; autorização efetiva vive nas roles do Keycloak. |
+| `FuncaoCredito` *(a implementar)* | `1: Roteirista`, `2: Desenhista`, `3: Arte-finalista`, `4: Colorista`, `5: Letrista`, `6: Capista`, `7: Tradutor` | Substituirá o campo texto livre `Credito.funcao`. |
 
 ---
 
 ## 3. Regras de Negócio por Contexto
 
-### 3.1 Catálogo Editorial (`RN-CAT`)
+### 3.1 Regras Transversais (`RN-GER`)
 
-#### Regras implementadas hoje
-- **RN-CAT-01 (Acesso público de leitura)**: qualquer visitante (mesmo sem autenticação) pode listar e consultar quadrinhos, edições (incluindo busca por nome), editoras, coleções, quadrinistas e baixar imagens de capa (`@PermitAll`).
-- **RN-CAT-02 (Gestão exclusiva de administradores)**: criar, alterar e excluir qualquer entidade do catálogo (`/quadrinhos`, `/edicoes`, `/editoras`, `/colecoes`, `/quadrinistas`) exige role `admin`.
-- **RN-CAT-03 (Hierarquia de Produto)**: `Produto` utiliza herança `SINGLE_TABLE` (`tb_produto`) com discriminador `tipo_produto`, sendo `Edicao` o único tipo concreto atual (`EDICAO`).
-- **RN-CAT-04 (Unicidade de ISBN)**: `Edicao.isbn` possui restrição `UNIQUE` e `NOT NULL` em banco (`length = 20`).
-- **RN-CAT-05 (Entrega segura de imagens)**: `GET /imagens/{nomeArquivo}` serve apenas arquivos do tipo `image/*` contidos dentro de `${user.home}/kuasys/imagens`, rejeitando *Directory Traversal* com `403`.
-- **RN-CAT-06 (Encapsulamento de coleções de domínio)**: listas de agregados (`Colecao.edicoes`, `Editora.colecoes`, `Quadrinho.edicoes`, `Quadrinho.creditos`) são expostas somente leitura (`Collections.unmodifiableList`) com métodos `add*`/`remove*` que sincronizam os dois lados do relacionamento.
-
-#### Regras ausentes ou ainda não definidas
-- **RN-CAT-LAC-01 (Créditos autorais)**: `Credito` liga `Quadrinho` a `Quadrinista` com uma `funcao` (ex.: Roteirista, Desenhista, Colorista), mas ainda não existe endpoint, serviço ativo ou enum padronizado de funções.
-- **RN-CAT-LAC-02 (Consistência Editora × Coleção × Edição)**: `Edicao` referencia tanto `editora` quanto `colecao` (que por sua vez também referencia `editora`). Não há regra definindo se `edicao.editora` deve coincidir com `edicao.colecao.editora` (ex.: coedições são permitidas ou proibidas?).
-- **RN-CAT-LAC-03 (Coleção completa)**: o diagrama de classes prevê `isCompleta` (calculado quando `dataFimPublicacao != null`), mas a regra não está implementada nem exposta no DTO.
-- **RN-CAT-LAC-04 (Unicidade e validação de CNPJ)**: `Editora.cnpj` não possui restrição `UNIQUE`, `NOT NULL` nem validação de dígitos verificadores.
-- **RN-CAT-LAC-05 (Upload e ciclo de vida de imagens)**: existe apenas download (`GET /imagens/{nomeArquivo}`), sem endpoint de upload, limites de tamanho/extensão ou limpeza de imagens órfãs.
-- **RN-CAT-LAC-06 (Exclusão de itens referenciados)**: não está definida a política de exclusão de `Editora`, `Colecao`, `Quadrinho` ou `Edicao` já presentes em pedidos (ex.: soft delete / inativação de produto vs. bloqueio de exclusão).
+| Código | Status | Regra |
+|---|---|---|
+| **RN-GER-01** | **Definida (a implementar)** | **Soft delete global**: todas as entidades herdam o campo `ativo` (padrão `true`) em `BaseEntity`. Operações `DELETE` inativam o registro (`ativo = false`) em vez de removê-lo fisicamente, preservando integridade referencial e histórico comercial. Listagens e buscas padrão devem retornar apenas registros ativos (`ativo = true`). *(Política de consulta e reativação de inativos pelo `admin` fica em aberto para revisão futura.)* |
+| **RN-GER-02** | **Definida (a implementar)** | **Controle de concorrência otimista**: `BaseEntity` deve possuir `@Version` para evitar sobrescrita concorrente (*lost updates*), especialmente na atualização de estoque e pedidos. |
+| **RN-GER-03** | **Definida (a implementar)** | **Validação obrigatória de entrada**: todos os DTOs de entrada devem validar obrigatoriedade, formatos (CPF, CNPJ, CEP, ISBN, e-mail) e limites numéricos (preços e quantidades positivos, estoque não negativo) via Bean Validation, retornando erros padronizados em `ProblemDetail` (RFC 7807). |
 
 ---
 
-### 3.2 Usuários e Contas (`RN-USR`)
+### 3.2 Catálogo Editorial (`RN-CAT`)
 
-#### Regras implementadas hoje
-- **RN-USR-01 (Identidade federada no Keycloak)**: `Usuario` vincula-se ao Keycloak pela coluna `keycloak_id` (`UNIQUE`, `NOT NULL`), correspondendo ao claim `sub` do token JWT.
-- **RN-USR-02 (Unicidade cadastral)**: `email` e `cpf` são únicos e obrigatórios na tabela `tb_usuario`.
-- **RN-USR-03 (Estado inicial)**: todo usuário nasce com `ativo = true`.
-- **RN-USR-04 (Autoconsulta de perfil)**: usuários autenticados (`user` ou `admin`) podem consultar seus próprios dados via `GET /usuarios/me`.
-- **RN-USR-05 (Gestão administrativa)**: listagens, buscas por ID/nome/login/e-mail e exclusão de usuários são restritas a `admin`.
-- **RN-USR-06 (Autocadastro previsto)**: `POST /usuarios` está anotado com `@PermitAll` para permitir cadastro público de novos clientes.
-
-#### Regras ausentes ou ainda não definidas
-- **RN-USR-LAC-01 (Fluxo unificado de cadastro)**: `UsuarioServiceImpl.create` ainda não cria o usuário no Keycloak via `KeycloakService.cadastrarUsuario(..., Perfil.USUARIO)` nem preenche `keycloakId` — a senha recebida no DTO é descartada.
-- **RN-USR-LAC-02 (Edição do próprio perfil)**: `PUT /usuarios/{id}` está comentado; não existe `PUT /usuarios/me` nem regra de quais campos o cliente pode alterar (ex.: nome/telefone vs. CPF/e-mail imutáveis ou com revalidação).
-- **RN-USR-LAC-03 (Inativação vs. exclusão definitiva)**: existe o campo `ativo`, mas `DELETE /usuarios/{id}` faz exclusão física local sem desativar/excluir no Keycloak nem considerar histórico de pedidos ou LGPD.
-- **RN-USR-LAC-04 (Política de senha e validação cadastral)**: não há regras de complexidade de senha, validação de CPF, máscara/normalização de telefone ou verificação de e-mail.
-
----
-
-### 3.3 Endereços de Entrega (`RN-END`)
-
-#### Regras implementadas hoje
-- **RN-END-01 (Propriedade estrita / anti-IDOR)**: um usuário com role `user` só pode criar endereços para si mesmo (`POST /enderecos`), listar os próprios (`GET /enderecos/me` ou `GET /enderecos/usuario/{proprioId}`), consultar (`GET /enderecos/{id}`) e alterar (`PUT /enderecos/{id}`) endereços que lhe pertencem. Acessos a endereços de terceiros retornam `403 Forbidden`.
-- **RN-END-02 (Acesso administrativo)**: usuários com role `admin` podem listar todos os endereços (`GET /enderecos`) e consultar/atualizar endereços de qualquer usuário para fins de suporte.
-- **RN-END-03 (Definição inicial de endereço principal)**: ao criar um endereço via `POST /enderecos`, se o usuário ainda não possui endereços cadastrados, o novo endereço nasce com `principal = true`; nos cadastros seguintes, nasce com `principal = false`.
-- **RN-END-04 (Obrigatoriedade de campos)**: `logradouro`, `numero`, `bairro`, `cidade`, `estado` (UF de 2 caracteres), `cep`, `principal` e `usuario` são obrigatórios na entidade (`complemento` é opcional).
-
-#### Regras ausentes ou ainda não definidas
-- **RN-END-LAC-01 (Troca de endereço principal)**: não existe endpoint (ex.: `PATCH /enderecos/{id}/principal`) nem regra implementada que garanta a invariante *"exatamente um endereço principal ativo por usuário"*.
-- **RN-END-LAC-02 (Exclusão de endereço)**: não existe `DELETE /enderecos/{id}`, nem regra para reeleger um endereço principal caso o principal seja removido.
-- **RN-END-LAC-03 (Validação de CEP e UF)**: não há validação de formato/existência de CEP nem lista válida de UFs brasileiras.
-- **RN-END-LAC-04 (Limite de endereços)**: não está definido se um cliente pode cadastrar quantidade ilimitada de endereços.
+| Código | Status | Regra |
+|---|---|---|
+| **RN-CAT-01** | **Implementada** | **Acesso público de leitura**: qualquer visitante (mesmo sem autenticação) pode listar e consultar quadrinhos, edições (incluindo busca por nome), editoras, coleções, quadrinistas e baixar imagens de capa (`@PermitAll`). |
+| **RN-CAT-02** | **Implementada** | **Gestão exclusiva de administradores**: criar, alterar e inativar qualquer entidade do catálogo (`/quadrinhos`, `/edicoes`, `/editoras`, `/colecoes`, `/quadrinistas`, `/creditos`) exige role `admin`. |
+| **RN-CAT-03** | **Implementada** | **Hierarquia de Produto**: `Produto` utiliza herança `SINGLE_TABLE` (`tb_produto`) com discriminador `tipo_produto`, sendo `Edicao` o único tipo concreto atual (`EDICAO`). |
+| **RN-CAT-04** | **Implementada** | **Unicidade de ISBN**: `Edicao.isbn` possui restrição `UNIQUE` e `NOT NULL` em banco (`length = 20`). |
+| **RN-CAT-05** | **Implementada** | **Entrega segura de imagens**: `GET /imagens/{nomeArquivo}` serve apenas arquivos do tipo `image/*` contidos no diretório seguro configurado, rejeitando *Directory Traversal* com `403`. |
+| **RN-CAT-06** | **Implementada** | **Encapsulamento de coleções de domínio**: listas de agregados (`Colecao.edicoes`, `Editora.colecoes`, `Quadrinho.edicoes`, `Quadrinho.creditos`) são expostas somente leitura (`Collections.unmodifiableList`) com métodos `add*`/`remove*` que sincronizam os dois lados do relacionamento. |
+| **RN-CAT-07** | **Definida (a implementar)** | **Consistência `Edicao` × `Colecao` × `Editora`**: o vínculo de `Edicao` com `Colecao` é **opcional** (permitindo edições avulsas / *one-shots*). Quando `colecao` é informada, `edicao.editora` **deve obrigatoriamente coincidir** com `colecao.editora`. |
+| **RN-CAT-08** | **Definida (a implementar)** | **Módulo de Créditos Autorais**: `Credito` vincula `Quadrinho` e `Quadrinista` usando o enum `FuncaoCredito` (`ROTEIRISTA`, `DESENHISTA`, `ARTE_FINALISTA`, `COLORISTA`, `LETRISTA`, `CAPISTA`, `TRADUTOR`), com CRUD administrativo (`admin`) e consulta pública (`@PermitAll`). |
+| **RN-CAT-09** | **Definida (a implementar)** | **Exposição de vitrine em `Edicao`**: `EdicaoResponseDTO` deve expor `estoque` e `nomeImagem` para exibição na loja, e `PUT /edicoes/{id}` deve permitir atualizar esses campos, validando a existência de todas as FKs. |
+| **RN-CAT-10** | **Definida (a implementar)** | **Datas de publicação em `Colecao`**: quando `dataFimPublicacao` for informada, não pode ser anterior a `dataInicioPublicacao`; `isCompleta` é derivado de `dataFimPublicacao != null`. |
+| **RN-CAT-11** | **Definida (a implementar)** | **Validação e unicidade de CNPJ**: `Editora.cnpj` deve ser validado e único entre editoras ativas. |
+| **RN-CAT-12** | **Definida (futuro — caminho pavimentado)** | **Armazenamento de imagens (SeaweedFS S3 + WebP)**: futuramente as capas serão armazenadas em um container S3 local (**SeaweedFS**) no Docker, recebendo imagens convertidas para **WebP** pelo frontend. A camada de mídia deve ser abstraída por interface (`ImagemStorageService`) e diretório configurável para facilitar essa migração sem acoplamento ao filesystem local. |
 
 ---
 
-### 3.4 Pedidos e Compras (`RN-PED`)
+### 3.3 Usuários e Contas (`RN-USR`)
 
-#### Regras implementadas hoje
-- **RN-PED-01 (Criação vinculada ao JWT)**: `POST /pedidos` não aceita `usuarioId` no corpo da requisição; o comprador é sempre o usuário autenticado (`CurrentUserService.getUsuarioAutenticado()`).
-- **RN-PED-02 (Pedido mínimo de 1 item)**: não é permitido criar pedido com lista de itens nula ou vazia (`ValidationException` -> `400`).
-- **RN-PED-03 (Snapshot de preço unitário e cálculo de total)**: cada `ItemPedido` captura `edicao.getPreco()` no momento da compra e o `valorTotal` do pedido é calculado como o somatório de `precoUnitario * quantidade` de todos os itens.
-- **RN-PED-04 (Status inicial)**: todo pedido nasce com `statusPedido = StatusPedido.PENDENTE` e `dataPedido = LocalDateTime.now()`.
-- **RN-PED-05 (Isolamento por propriedade / anti-IDOR)**: `GET /pedidos/me` retorna apenas pedidos do comprador autenticado; `GET /pedidos/{id}` bloqueia acesso de terceiros com `403 Forbidden`; `GET /pedidos` é exclusivo para `admin`.
-
-#### Regras ausentes ou ainda não definidas
-- **RN-PED-LAC-01 (Validação e baixa de estoque)**: não existe verificação de disponibilidade em `Edicao.estoque`, nem reserva/baixa atômica de estoque na criação do pedido, nem devolução em caso de cancelamento.
-- **RN-PED-LAC-02 (Validação de quantidade e preço)**: não há bloqueio para `quantidade <= 0` (ou limite máximo por item) nem proteção contra `preco == null` / `<= 0`.
-- **RN-PED-LAC-03 (Endereço de entrega no pedido)**: `Pedido` não referencia qual endereço foi escolhido para entrega (idealmente armazenado como snapshot imutável para não ser alterado se o cliente editar seu endereço posteriormente).
-- **RN-PED-LAC-04 (Ciclo de vida e máquina de estados)**: não existem endpoints nem regras de transição válidas entre os estados de `StatusPedido` (ex.: quais transições o cliente pode acionar vs. admin vs. webhook de pagamento; prazo de cancelamento).
-- **RN-PED-LAC-05 (Carrinho de compras)**: `CarrinhoRepository` está comentado e `Pedido.tokenSessao` não é utilizado — falta definir se o carrinho viverá no backend (persistido por usuário/sessão) ou no frontend.
-- **RN-PED-LAC-06 (Pagamento, frete e cupons)**: não há modelagem de método de pagamento, gateway, cálculo de frete ou descontos.
-- **RN-PED-LAC-07 (Visibilidade dos itens no retorno)**: `PedidoResponseDTO` ainda não retorna a lista de itens do pedido (campo comentado).
+| Código | Status | Regra |
+|---|---|---|
+| **RN-USR-01** | **Implementada** | **Identidade federada no Keycloak**: `Usuario` vincula-se ao Keycloak pela coluna `keycloak_id` (`UNIQUE`, `NOT NULL`), correspondendo ao claim `sub` do token JWT. |
+| **RN-USR-02** | **Implementada** | **Unicidade cadastral**: `email` e `cpf` são únicos e obrigatórios na tabela `tb_usuario`. |
+| **RN-USR-03** | **Implementada** | **Estado inicial**: todo usuário nasce com `ativo = true` (a ser unificado em `BaseEntity.ativo`). |
+| **RN-USR-04** | **Implementada** | **Autoconsulta de perfil**: usuários autenticados (`user` ou `admin`) podem consultar seus próprios dados via `GET /usuarios/me`. |
+| **RN-USR-05** | **Implementada** | **Gestão administrativa**: listagens, buscas por ID/nome/e-mail e inativação de usuários são restritas a `admin`. *(O endpoint `GET /usuarios/login/{login}` será removido — o login no Keycloak já é o próprio `email`, coberto por `GET /usuarios/email/{email}`.)* |
+| **RN-USR-06** | **Implementada (parcial)** | **Autocadastro sincronizado**: `POST /usuarios` (`@PermitAll`) deve criar o usuário no Keycloak com role `user` (`Perfil.USUARIO`) via `KeycloakService`, persistir o `keycloakId` retornado na `tb_usuario` e aplicar rollback compensatório no Keycloak caso a persistência local falhe. *(Atualmente desconectado do `KeycloakService` — ver `BUG-02`.)* |
+| **RN-USR-07** | **Definida (a implementar)** | **Inativação sincronizada**: `DELETE /usuarios/{id}` deve aplicar soft delete (`ativo = false`) na base local e **desabilitar o usuário no Keycloak** (impedindo novos logins enquanto preserva histórico de pedidos). |
+| **RN-USR-08** | **Em aberto** | **Autoedição de perfil (`PUT /usuarios/me`)**: escopo de campos editáveis pelo próprio cliente será definido em etapa futura. |
 
 ---
 
-## 4. Resumo de Endpoints e Papéis
+### 3.4 Endereços de Entrega (`RN-END`)
+
+| Código | Status | Regra |
+|---|---|---|
+| **RN-END-01** | **Implementada** | **Propriedade estrita / anti-IDOR**: um usuário `user` só pode criar endereços para si mesmo (`POST /enderecos`), listar os próprios (`GET /enderecos/me` ou `GET /enderecos/usuario/{proprioId}`), consultar (`GET /enderecos/{id}`) e alterar (`PUT /enderecos/{id}`) endereços que lhe pertencem. Acessos a endereços de terceiros retornam `403 Forbidden`. |
+| **RN-END-02** | **Implementada** | **Acesso administrativo**: `admin` pode listar todos os endereços (`GET /enderecos`) e consultar/atualizar endereços de qualquer usuário para suporte. |
+| **RN-END-03** | **Implementada** | **Definição inicial de endereço principal**: ao criar um endereço via `POST /enderecos`, se o usuário ainda não possui endereços ativos, o novo endereço nasce com `principal = true`; nos cadastros seguintes, nasce com `principal = false`. |
+| **RN-END-04** | **Implementada** | **Obrigatoriedade de campos**: `logradouro`, `numero`, `bairro`, `cidade`, `estado` (UF de 2 caracteres), `cep`, `principal` e `usuario` são obrigatórios (`complemento` é opcional). |
+| **RN-END-05** | **Definida (a implementar)** | **Invariante de endereço principal único**: o cliente pode trocar o endereço principal (ex.: `PATCH /enderecos/{id}/principal`), desativando automaticamente o flag `principal` do anterior para manter exatamente um principal ativo. `EnderecoResponseDTO` deve expor `principal`. |
+| **RN-END-06** | **Definida (a implementar)** | **Inativação de endereço (`DELETE /enderecos/{id}`)**: aplica soft delete (`ativo = false`, com checagem de ownership). Se o endereço inativado era o principal e existirem outros endereços ativos, outro endereço ativo deve ser promovido a principal (ou nenhum se não restarem). |
+
+---
+
+### 3.5 Carrinho de Compras (`RN-CAR`)
+
+| Código | Status | Regra |
+|---|---|---|
+| **RN-CAR-01** | **Definida (a implementar)** | **Carrinho persistente e multi-dispositivo no Redis (`/carrinho`)**: o carrinho é armazenado no **Redis** (com persistência em disco via AOF/RDB) exclusivamente para usuários autenticados (`user` e `admin`), indexado pela identidade do usuário do JWT (ex.: chave `carrinho:{keycloakId}`). Qualquer alteração feita em um dispositivo (ex.: PC) fica imediatamente sincronizada e disponível em outros dispositivos (ex.: celular). Não haverá carrinho anônimo por `tokenSessao` (campo `Pedido.tokenSessao` será removido). |
+| **RN-CAR-02** | **Definida (a implementar)** | **Itens do carrinho e consistência com o catálogo**: permite adicionar `Edicao` (somando quantidade se o item já estiver no carrinho), atualizar quantidade (`> 0`), remover item e limpar o carrinho. O Redis armazena apenas referências e quantidades (`edicaoId` + `quantidade`), enquanto **preço vigente, disponibilidade e status `ativo` são sempre consultados no PostgreSQL** na leitura e no checkout (evitando divergência de preços em cache). |
+| **RN-CAR-03** | **Definida (a implementar)** | **Política de retenção (TTL de 30 dias)**: o carrinho deve sobreviver a reinicializações do Redis (persistência AOF/RDB habilitada) e possui **TTL de 30 dias** de inatividade, renovado automaticamente a cada interação do usuário (adicionar, atualizar ou remover item). |
+| **RN-CAR-04** | **Definida (a implementar)** | **Conversão em pedido (checkout)**: ao finalizar o carrinho, seus itens são convertidos em um `Pedido` persistido no PostgreSQL (aplicando todas as regras de `RN-PED`, incluindo snapshot de endereço e baixa de estoque) e a chave do carrinho no Redis é removida após a confirmação da transação. |
+
+---
+
+### 3.6 Pedidos e Compras (`RN-PED`)
+
+| Código | Status | Regra |
+|---|---|---|
+| **RN-PED-01** | **Implementada** | **Criação vinculada ao JWT**: `POST /pedidos` não aceita `usuarioId` no payload; o comprador é sempre o usuário autenticado (`CurrentUserService.getUsuarioAutenticado()`). |
+| **RN-PED-02** | **Implementada** | **Pedido mínimo de 1 item**: não é permitido criar pedido com lista de itens nula ou vazia (`ValidationException` -> `400`). |
+| **RN-PED-03** | **Implementada** | **Snapshot de preço unitário e cálculo de total**: cada `ItemPedido` captura `edicao.getPreco()` vigente no momento da compra e `valorTotal` é calculado como o somatório de `precoUnitario * quantidade`. |
+| **RN-PED-04** | **Implementada** | **Status inicial**: todo pedido nasce com `statusPedido = StatusPedido.PENDENTE` e `dataPedido = LocalDateTime.now()`. |
+| **RN-PED-05** | **Implementada** | **Isolamento por propriedade / anti-IDOR**: `GET /pedidos/me` retorna apenas pedidos do comprador autenticado; `GET /pedidos/{id}` bloqueia terceiros com `403 Forbidden`; `GET /pedidos` é exclusivo para `admin`. |
+| **RN-PED-06** | **Definida (a implementar)** | **Baixa imediata, expiração automática e estorno de estoque**: no `POST /pedidos`, validar que `quantidade > 0`, que a `Edicao` está ativa e que `edicao.estoque >= quantidade`, **decrementando `estoque` imediatamente na mesma transação** (protegido por `@Version`). Pedidos que permanecerem em `PENDENTE` ou `AGUARDANDO_PAGAMENTO` por mais de **24 horas** são cancelados automaticamente por job agendado (`quarkus-scheduler`). Em qualquer cancelamento (manual ou automático), as quantidades dos itens são **estornadas automaticamente** ao estoque. |
+| **RN-PED-07** | **Definida (a implementar)** | **Snapshot imutável de endereço de entrega**: o cliente deve informar um `enderecoId` no `POST /pedidos` (validando que o endereço existe, está ativo e pertence ao usuário autenticado). O `Pedido` copia os campos do endereço (`logradouro`, `numero`, `complemento`, `bairro`, `cidade`, `estado`, `cep`) como **snapshot imutável**, garantindo que alterações ou inativações futuras em `tb_endereco` não alterem pedidos já realizados. |
+| **RN-PED-08** | **Definida (a implementar)** | **Máquina de estados e permissões de transição (`StatusPedido`)**: no MVP atual (sem gateway externo), o avanço de pagamento/envio/entrega é feito manualmente pelo `admin`. Cliente (`user`) pode cancelar o próprio pedido **apenas** em `PENDENTE` ou `AGUARDANDO_PAGAMENTO`; `admin` pode avançar o fluxo operacional e cancelar qualquer pedido **antes de `ENTREGUE`**. `ENTREGUE` e `CANCELADO` são estados terminais. |
+| **RN-PED-09** | **Definida (a implementar)** | **Detalhamento completo na resposta**: `PedidoResponseDTO` deve retornar `usuarioId` como `Long`, os itens comprados (`List<ItemPedidoResponseDTO>`) e o snapshot do endereço de entrega. |
+
+#### Máquina de Estados do Pedido (`RN-PED-08`)
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDENTE : POST /pedidos (baixa estoque)
+    PENDENTE --> AGUARDANDO_PAGAMENTO : admin / checkout
+    PENDENTE --> CANCELADO : user, admin ou job 24h (estorna estoque)
+    AGUARDANDO_PAGAMENTO --> PAGO : admin (MVP sem gateway)
+    AGUARDANDO_PAGAMENTO --> CANCELADO : user, admin ou job 24h (estorna estoque)
+    PAGO --> ENVIADO : admin
+    PAGO --> CANCELADO : admin (estorna estoque)
+    ENVIADO --> ENTREGUE : admin
+    ENVIADO --> CANCELADO : admin (estorna estoque)
+    ENTREGUE --> [*]
+    CANCELADO --> [*]
+```
+
+---
+
+## 4. Resumo de Endpoints Atuais e Papéis
 
 | Recurso | Público (`@PermitAll`) | Cliente (`user`) e `admin` | Somente `admin` |
 |---|---|---|---|
@@ -232,11 +264,10 @@ erDiagram
 
 ---
 
-## 5. Decisões de Produto em Aberto (Para Definir Antes das Próximas Sprints)
+## 5. Decisões em Aberto / Backlog Futuro
 
-1. **Carrinho**: será gerenciado no frontend (enviando itens diretamente no `POST /pedidos`) ou persistido no backend (com suporte a visitante anônimo via `tokenSessao`)?
-2. **Estoque**: a baixa de estoque ocorre no `POST /pedidos` (com reserva e expiração automática se não pago) ou apenas na confirmação de pagamento (`PAGO`)?
-3. **Cancelamento**: até qual status o próprio cliente pode cancelar um pedido (`PENDENTE` / `AGUARDANDO_PAGAMENTO` / `PAGO`)?
-4. **Exclusão de catálogo e contas**: `Usuario`, `Edicao` e `Quadrinho` devem usar **soft delete** (`ativo = false`) para preservar histórico de pedidos antigos?
-5. **Relação Editora × Coleção × Edição**: uma `Edicao` pertencente a uma `Colecao` pode ter uma `Editora` diferente da editora da `Colecao`, ou deve herdar/validar a mesma editora?
-6. **Wishlist**: prevista como comentário em `classDiagram.plantuml` — entra no escopo do projeto ou será descartada?
+- **Autoedição de perfil (`PUT /usuarios/me`)**: adiada para revisão futura (quais campos o próprio cliente poderá editar e eventual sincronização de e-mail com o Keycloak).
+- **Consulta e reativação de registros inativos pelo `admin`**: adiada para revisão futura (ex.: `?incluirInativos=true` e `PATCH /{id}/reativar`).
+- **Armazenamento S3 com SeaweedFS + WebP**: implementação futura no Docker Compose + frontend convertendo uploads para WebP (deixando a abstração `ImagemStorageService` pavimentada).
+- **Pagamento real, frete e cupons**: fora do MVP atual (status `PAGO`/`ENVIADO` gerenciados pelo `admin`); gateway de pagamento, cálculo de frete e descontos ficam no backlog futuro.
+- **Wishlist**: fora do escopo atual, reservada para backlog futuro.
