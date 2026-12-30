@@ -19,6 +19,7 @@ import br.unitins.repository.PedidoRepository;
 import br.unitins.repository.common.PageResult;
 import br.unitins.security.CurrentUserService;
 import br.unitins.service.interfaces.PedidoService;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -53,6 +54,9 @@ public class PedidoServiceImpl implements PedidoService {
     @Inject
     PedidoRepository pedidoRepository;
 
+    @Inject
+    MeterRegistry meterRegistry;
+
     @Override
     @Transactional
     public PedidoResponseDTO createPedido(PedidoCreateDTO dto) {
@@ -75,6 +79,7 @@ public class PedidoServiceImpl implements PedidoService {
         }
 
         pedidoRepository.persist(pedido);
+        incrementCounter("kuasys.pedidos.criados", 1);
 
         return mapper.toResponseDTO(pedido);
     }
@@ -136,6 +141,7 @@ public class PedidoServiceImpl implements PedidoService {
         }
         if (novoStatus == StatusPedido.CANCELADO) {
             pedido.cancelar(true);
+            incrementCounter("kuasys.pedidos.cancelados", 1);
         } else {
             pedido.avancarStatus(novoStatus);
         }
@@ -151,6 +157,7 @@ public class PedidoServiceImpl implements PedidoService {
         }
         currentUserService.assertOwnerOrAdmin(pedido.getUsuario());
         pedido.cancelar(currentUserService.isAdmin());
+        incrementCounter("kuasys.pedidos.cancelados", 1);
         return mapper.toResponseDTO(pedido);
     }
 
@@ -161,7 +168,16 @@ public class PedidoServiceImpl implements PedidoService {
         for (Pedido pedido : expirados) {
             pedido.cancelar(true);
         }
+        if (!expirados.isEmpty()) {
+            incrementCounter("kuasys.pedidos.expirados", expirados.size());
+        }
         return expirados.size();
+    }
+
+    private void incrementCounter(String metricName, double amount) {
+        if (meterRegistry != null && amount > 0) {
+            meterRegistry.counter(metricName).increment(amount);
+        }
     }
 
     private void adicionarItemAoPedido(Pedido pedido, ItemPedidoCreateDTO dto) {

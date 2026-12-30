@@ -37,11 +37,11 @@
 |---|---|---|---|---|
 | **SEC-01** | **CRÍTICA** *(resolvida)* | `src/main/resources/META-INF/resources/private.pem` e `public.pem` | Arquivos removidos na Fase 0 (não são mais servidos via HTTP estático). | Concluído. |
 | **SEC-02** | **BAIXA** *(mitigada)* | Histórico Git (commit `f09c4fb` e anteriores em `application.properties` / `KEYCLOAK_SECURITY_CONFIG.md`) | Um `client_secret` hardcoded antigo (`Ma7ZNjU5uc9nqLolt6vIaoSEEfTHqDAK`) permanece no `git log`. O realm/client antigo já foi substituído por um novo, portanto o segredo não tem mais validade operacional. | Apenas considerar limpeza de histórico se o repositório for público e ferramentas de *secret scanning* gerarem alertas. |
-| **SEC-03** | **MÉDIA** *(parcial — Fase 1A)* | `UsuarioResource.incluir` (`POST /usuarios`) | Bean Validation (`@CPF`, `@Email`, senha mínima) e integração transacional com `KeycloakService` concluídas na Fase 1A. Ainda pendente proteção contra abuso/spam (rate limiting). | Adicionar rate limiting na Fase 4. |
+| **SEC-03** | **MÉDIA** *(resolvida — Fases 1A e 4B)* | `UsuarioResource.incluir` (`POST /usuarios`) | Bean Validation (`@CPF`, `@Email`, senha mínima), integração transacional com `KeycloakService` (Fase 1A) e `@RateLimited` (`429 ProblemDetail` + `Retry-After`, Fase 4B). | Concluído. |
 | **SEC-04** | **ALTA** *(resolvida)* | `pom.xml` | Dependências redundantes (`jbcrypt`, `quarkus-smallrye-jwt`, `quarkus-smallrye-jwt-build`, `quarkus-keycloak-authorization`) removidas na Fase 0. | Concluído. |
 | **SEC-05** | **ALTA** *(resolvida)* | `src/main/resources/openapi.yaml` | Migrado na Fase 0 para `authorizationCode` (+ PKCE em `%dev`), sem cadeado global em rotas `@PermitAll`. | Concluído. |
 | **SEC-06** | **MÉDIA** *(resolvida)* | `src/main/resources/application.properties` | OIDC e Admin Client unificados na Fase 0 em 1 único client confidencial (`kuasys-backend-client`). | Concluído. |
-| **SEC-07** | **MÉDIA** | `src/main/resources/application.properties` | Não há configuração explícita de **CORS** (`quarkus.http.cors.*`), **headers de segurança HTTP** (CSP, `X-Content-Type-Options`, `X-Frame-Options`, HSTS em produção) nem **rate limiting**. | Definir origens CORS explícitas por perfil, adicionar filtros/headers de segurança e rate limiting (na borda/proxy reverso ou via extensão). |
+| **SEC-07** | **MÉDIA** *(resolvida — Fase 4B)* | `application.properties` / `SecurityHeadersFilter` / `RateLimitFilter` | CORS parametrizado por perfil (`${CORS_ORIGINS}`), headers HTTP de segurança (incluindo HSTS em `%prod`) e rate limiting implementados na Fase 4B. | Concluído. |
 | **SEC-08** | **MÉDIA** *(resolvida)* | `ImagemResource.java` | `ImagemResource` desativado/removido da API na Fase 0; mídia será reintroduzida futuramente com **SeaweedFS (S3) + WebP**. | Concluído. |
 | **SEC-09** | **MÉDIA** *(resolvida — Fase 1A)* | `UsuarioServiceImpl.delete` | Sincronizado na Fase 1A com `KeycloakService.deletarUsuario(keycloakId)` (evoluirá para soft delete + desabilitação no Keycloak na Fase 2). | Concluído. |
 | **SEC-10** | **BAIXA** *(resolvida)* | `src/main/resources/application.properties` | Restrito na Fase 0 para `%dev.quarkus.hibernate-orm.log.sql=true`. | Concluído. |
@@ -67,6 +67,6 @@ Para a futura integração com o frontend, a arquitetura definida utiliza **1 ú
 - [x] Alinhar `quarkus.keycloak.admin-client.client-id=kuasys-backend-client` (client confidencial único).
 - [x] Substituir OAuth2 `password` flow no `openapi.yaml` por Authorization Code + PKCE.
 - [x] Restringir `log.sql` apenas ao perfil `%dev`.
-- [ ] Configurar CORS restrito, headers de segurança HTTP e rate limiting.
-- [ ] Integrar e endurecer `POST /usuarios` (Bean Validation + Keycloak + proteção contra abuso).
-- [ ] Garantir HTTPS/TLS (`tls.verification=required` fora de `%dev`).
+- [x] Configurar CORS restrito, headers de segurança HTTP e rate limiting.
+- [x] Integrar e endurecer `POST /usuarios` (Bean Validation + Keycloak + proteção contra abuso).
+- [x] Garantir HTTPS/TLS (`tls.verification=required` fora de `%dev`).

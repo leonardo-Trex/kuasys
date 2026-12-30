@@ -56,15 +56,13 @@
 ### 3.4 Encapsulamento do Domínio *(resolvido — Fase 3A)*
 - ~~Entidades anêmicas com setters públicos e enums retornando `null` silenciosamente~~ — resolvido na **Fase 3A**: todas as 11 entidades adotam construtores `protected` (JPA) + construtores ricos com validação de invariantes e métodos semânticos (`alterarPreco`, `ajustarEstoque`, `adicionarItem`, `atualizar`, `marcarComoPrincipal`, `ativar`/`desativar`), e os 5 enums lançam `ValidationException` em códigos inválidos no `valueOf(Long id)`.
 
-### 3.5 Observabilidade e Operação
-- Não há extensões de health check (`quarkus-smallrye-health`), métricas (`quarkus-micrometer`) nem padrão uniforme de logging estruturado (apenas `KeycloakServiceImpl` declara `Logger`).
-- `ImagemResource` usa caminho hardcoded em `System.getProperty("user.home") + "/kuasys/imagens"` em vez de `@ConfigProperty`, dificultando execução em containers/Docker.
+### 3.5 Observabilidade e Operação *(resolvido — Fases 0 e 4B)*
+- ~~Ausência de health checks, métricas e logging com correlation ID~~ *(resolvido na Fase 4B — `quarkus-smallrye-health` em `/q/health`, `quarkus-micrometer` + Prometheus em `/q/metrics` com contadores de pedidos, `CorrelationIdFilter` com `X-Correlation-Id` e `MDC` `[corrId=...]`, e auditoria básica `criado_por`/`atualizado_por` via `AuditEntityListener` + `V2__add_audit_columns.sql`)*.
+- ~~`ImagemResource` com caminho hardcoded~~ *(removido na Fase 0 — futura mídia com SeaweedFS S3 + WebP no backlog)*.
 
-### 3.6 Cobertura de Testes Desigual
-- **Pontos fortes atuais** (44 testes passando): excelente cobertura de RBAC (`EndpointSecurityTest`), ownership/anti-IDOR HTTP (`OwnershipEndpointTest`), `CurrentUserServiceTest`, `EnderecoServiceOwnershipTest`, `PedidoServiceTest` e `QuadrinhoServiceTest`.
-- **Lacunas existentes**:
-  - Sem testes unitários para `ColecaoServiceImpl`, `EdicaoServiceImpl`, `EditoraServiceImpl`, `QuadrinistaServiceImpl`, `UsuarioServiceImpl` e `KeycloakServiceImpl`.
-  - Sem testes para `AttributeConverter`s, mappers MapStruct, helpers de domínio (`add*`/`remove*`) e queries de repositórios com banco real (ex.: DevServices / Testcontainers).
+### 3.6 Cobertura de Testes *(resolvido em camada unitária/HTTP — Fase 4A)*
+- **Cobertura atual** (**116 testes passando** em 22 suítes): RBAC HTTP (`EndpointSecurityTest`), ownership/anti-IDOR (`OwnershipEndpointTest`, `CurrentUserServiceTest`, `EnderecoServiceOwnershipTest`), validação/RFC 7807 (`ValidationAndErrorHandlingTest`, `CepAndIsbnValidatorTest`), domínio rico e relacionamentos (`DominioRicoTest`, `EntityRelationshipsTest`), converters e mappers (`ConvertersAndEnumMapperTest`, `MappersTest`), paginação e migrations (`PaginationAndFilteringTest`, `MigrationResourcesTest`), Redis cart (`CarrinhoRepositoryTest`, `CarrinhoServiceTest`) e **todos os Services** (`Colecao`, `Credito`, `Edicao`, `Editora`, `Endereco`, `Keycloak`, `Pedido`, `Quadrinho`, `Quadrinista`, `Usuario`).
+- **Lacuna remanescente (backlog futuro)**: testes de integração dos repositories contra PostgreSQL real em perfil Maven dedicado (`-Pit`).
 
 ---
 

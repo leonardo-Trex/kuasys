@@ -3,6 +3,7 @@ package br.unitins.resource;
 import br.unitins.dto.common.PageResponseDTO;
 import br.unitins.dto.usuario.UsuarioCreateDTO;
 import br.unitins.dto.usuario.UsuarioResponseDTO;
+import br.unitins.security.RateLimited;
 import br.unitins.security.Roles;
 import br.unitins.service.interfaces.UsuarioService;
 import jakarta.annotation.security.PermitAll;
@@ -85,6 +86,7 @@ public class UsuarioResource {
 
     @POST
     @PermitAll
+    @RateLimited
     public Response incluir(@Valid UsuarioCreateDTO dto) {
 
         UsuarioResponseDTO criado = service.create(dto);

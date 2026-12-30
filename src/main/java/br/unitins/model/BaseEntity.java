@@ -8,6 +8,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDateTime;
 
 @MappedSuperclass
+@EntityListeners(AuditEntityListener.class)
 public abstract class BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -20,6 +21,12 @@ public abstract class BaseEntity {
     @UpdateTimestamp
     @Column(name = "data_atualizacao", nullable = false)
     private LocalDateTime dataAtualizacao;
+
+    @Column(name = "criado_por", updatable = false, nullable = false, length = 100)
+    private String criadoPor = AuditEntityListener.SYSTEM_ACTOR;
+
+    @Column(name = "atualizado_por", nullable = false, length = 100)
+    private String atualizadoPor = AuditEntityListener.SYSTEM_ACTOR;
 
     @Version
     @Column(nullable = false, columnDefinition = "bigint default 0")
@@ -41,10 +48,25 @@ public abstract class BaseEntity {
         return dataAtualizacao;
     }
 
+    public String getCriadoPor() {
+        return criadoPor;
+    }
+
+    public String getAtualizadoPor() {
+        return atualizadoPor;
+    }
+
+    void definirCriadoPor(String criadoPor) {
+        this.criadoPor = criadoPor;
+    }
+
+    void definirAtualizadoPor(String atualizadoPor) {
+        this.atualizadoPor = atualizadoPor;
+    }
+
     public Long getVersion() {
         return version;
     }
-
 
     // Usa Hibernate.getClass para funcionar corretamente com proxies.
     // Essa implementação não precisa/pode ser substituida!

@@ -43,17 +43,22 @@ class MigrationResourcesTest {
                 "import.sql legado deve ter sido removido.");
 
         String v1 = lerResource("db/migration/V1__create_initial_schema.sql");
+        String v2 = lerResource("db/migration/V2__add_audit_columns.sql");
         for (String tabela : TABELAS_ESPERADAS) {
             assertTrue(v1.contains("CREATE TABLE " + tabela),
                     "Tabela ausente em V1__create_initial_schema.sql: " + tabela);
+            assertTrue(v2.contains("ALTER TABLE " + tabela),
+                    "Auditoria ausente em V2__add_audit_columns.sql: " + tabela);
         }
         assertTrue(v1.contains("idx_pedido_status_data"),
                 "Índice composto idx_pedido_status_data deve existir em V1.");
+        assertTrue(v2.contains("criado_por") && v2.contains("atualizado_por"),
+                "Colunas criado_por e atualizado_por devem existir em V2.");
     }
 
     @Test
-    void v2DevSeedDeveConterApenasCpfsCnpjsCepsEIsbnsValidos() throws IOException {
-        String seed = lerResource("db/dev-seed/V2__dev_seed.sql");
+    void v999DevSeedDeveConterApenasCpfsCnpjsCepsEIsbnsValidos() throws IOException {
+        String seed = lerResource("db/dev-seed/V999__dev_seed.sql");
 
         List<String> cnpjs = extrair(seed, "'(\\d{2}\\.\\d{3}\\.\\d{3}/\\d{4}-\\d{2})'");
         List<String> cpfs = extrair(seed, "'(\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2})'");

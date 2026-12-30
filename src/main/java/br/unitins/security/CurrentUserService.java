@@ -38,6 +38,17 @@ public class CurrentUserService {
         return name;
     }
 
+    public String getCurrentActor() {
+        try {
+            if (securityIdentity == null || securityIdentity.isAnonymous() || securityIdentity.getPrincipal() == null) {
+                return "system";
+            }
+            return getKeycloakId();
+        } catch (RuntimeException e) {
+            return "system";
+        }
+    }
+
     public boolean isAdmin() {
         return securityIdentity != null && securityIdentity.hasRole(Roles.ADMIN);
     }

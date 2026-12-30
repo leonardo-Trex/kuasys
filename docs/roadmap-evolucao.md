@@ -109,18 +109,25 @@
 
 ---
 
-## Fase 4 — Qualidade, Observabilidade e Prontidão para Produção
+## Fase 4A — Cobertura Completa de Testes *(Concluída)*
 
-### Cobertura de Testes *(integra `TODO_REFACTOR.md`)*
-- [ ] Testes dos helpers `add`/`remove` das entidades (`Usuario`, `Colecao`, `Editora`, `Quadrinho`, `Pedido`).
-- [ ] Testes dos `AttributeConverter`s e mappers MapStruct.
-- [ ] Testes unitários dos services ainda sem cobertura (`Colecao`, `Edicao`, `Editora`, `Quadrinista`, `Usuario`, `Keycloak`).
-- [ ] Testes dos repositories com PostgreSQL real (DevServices / Testcontainers em perfil dedicado).
+- [x] Testes dos helpers `add`/`remove` das entidades (`EntityRelationshipsTest`: `Usuario`, `Colecao`, `Editora`, `Quadrinho`, `Pedido`).
+- [x] Testes dos 4 `AttributeConverter`s + `EnumMapper` (`ConvertersAndEnumMapperTest`) e dos 9 mappers MapStruct (`MappersTest`).
+- [x] Testes unitários dos últimos services sem suíte dedicada (`EditoraServiceTest` e `KeycloakServiceTest`) — total de **116 testes passando** em 22 suítes.
 
-### Operação, Frontend (BFF), Mídia Futura, Soft Delete e Segurança de Borda
+---
+
+## Fase 4B — Segurança de Borda, Observabilidade e Auditoria Básica *(Concluída)*
+
+- [x] Configurar CORS por perfil (`${CORS_ORIGINS}`, `allow-credentials=true`), `quarkus.oidc.tls.verification=required` fora de `%dev`, headers de segurança HTTP (`SecurityHeadersFilter` com HSTS em `%prod`) e rate limiting em `POST /usuarios` (`@RateLimited`, `RateLimiterService`, `RateLimitFilter` -> `429 Too Many Requests` em `ProblemDetail` + `Retry-After`).
+- [x] Adicionar Health Checks (`quarkus-smallrye-health` + `KuasysLivenessCheck` em `/q/health`), métricas (`quarkus-micrometer` + Prometheus em `/q/metrics` + contadores de pedidos em `PedidoServiceImpl`) e Correlation ID (`CorrelationIdFilter` com `X-Correlation-Id` e `MDC` `[corrId=...]`).
+- [x] Implementar auditoria básica (`criadoPor` / `atualizadoPor` em `BaseEntity` via `AuditEntityListener` + `CurrentUserService.getCurrentActor()`), migration `V2__add_audit_columns.sql` e renomeação do seed `%dev` para `V999__dev_seed.sql` — total de **121 testes passando** em 24 suítes.
+
+---
+
+## Backlog Futuro (Fase 4C+ — Produto e Infraestrutura Específica)
+
+- [ ] Testes dos repositories com PostgreSQL real (DevServices / Testcontainers em perfil Maven dedicado `-Pit`).
 - [ ] **Soft Delete Global em todos os CRUDs (`RN-GER-01`, `RN-USR-07`)** *(backlog futuro)*: adicionar `ativo` (padrão `true`) em `BaseEntity`, migrar todos os `DELETE` para inativação lógica (`ativo = false`), filtrar registros ativos nas consultas padrão, desabilitar conta no Keycloak ao inativar `Usuario` e definir política de consulta/reativação de inativos pelo `admin`.
 - [ ] Evoluir `quarkus.oidc.application-type` para **`hybrid`** (arquitetura **BFF — Backend-for-Frontend** com cookie `HttpOnly` + suporte a Bearer JWT) utilizando o único client confidencial `kuasys-backend-client` ao conectar o frontend.
 - [ ] Reintroduzir módulo de imagens (`RN-CAT-12`) integrado a **SeaweedFS (S3)** no Docker Compose, aceitando uploads em **WebP** convertidos pelo frontend (com abstração `ImagemStorageService`).
-- [ ] Configurar CORS por perfil, headers de segurança HTTP e rate limiting.
-- [ ] Adicionar Health Checks (`quarkus-smallrye-health`), métricas (`quarkus-micrometer`) e logging estruturado com correlation ID.
-- [ ] Implementar auditoria básica (`createdBy` / `updatedBy` a partir do `CurrentUserService`).
